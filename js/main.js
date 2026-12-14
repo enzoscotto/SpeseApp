@@ -512,7 +512,7 @@ function periodInfo() {
   openSheet(periodLabel(p), `<div class="form">
       ${row('Inizio mese · carta', money(st.card.start), prev ? 'chiusura di ' + esc(periodLabel(prev)) : '')}
       ${row('Inizio mese · contanti', money(st.cash.start))}
-      ${row('Stipendio del mese', p.salary == null ? '<span class="muted">in attesa</span>' : money(p.salary))}
+      ${row('Stipendio del mese', p.salary == null ? '<span class="muted">in attesa</span>' : money(p.salary), p.bonus ? 'di cui tredicesima ' + money(p.bonus) : '')}
     </div>
     <p class="hint" style="margin:10px 4px 0">I saldi di inizio mese seguono la chiusura del mese prima: se aggiungi o cambi un movimento in un mese passato, si aggiornano da soli.</p>
     <button class="btn sec" data-edit style="margin-top:14px">Modifica</button>`, {
@@ -521,10 +521,11 @@ function periodInfo() {
 }
 
 function editPeriod() {
-  const p = curPeriod(), v = x => x == null ? '' : x;
+  const p = curPeriod(), v = x => x == null ? '' : x, tred = isDecember(p) || p.bonus;
   openSheet('Dati del mese', `
     <div class="form">
-      <div class="frow"><label>Stipendio</label><input id="pSal" inputmode="decimal" placeholder="In attesa…" value="${v(p.salary)}"></div>
+      <div class="frow"><label>Stipendio</label><input id="pSal" inputmode="decimal" placeholder="In attesa…" value="${v(tred ? (baseSalary(p) > 0 ? baseSalary(p) : null) : p.salary)}"></div>
+      ${tred ? `<div class="frow"><label>Tredicesima</label><input id="pBon" inputmode="decimal" placeholder="Nessuna" value="${v(p.bonus || null)}"></div>` : ''}
       <div class="frow"><label>Inizio carta</label><input id="pCard" inputmode="decimal" value="${v(p.startCard)}"></div>
       <div class="frow"><label>Inizio contanti</label><input id="pCash" inputmode="decimal" value="${v(p.startCash)}"></div>
       <div class="frow"><label>Rettifica</label><input id="pAdj" inputmode="decimal" value="${v(p.adjust || 0)}"></div>
@@ -546,10 +547,11 @@ function editPeriod() {
     },
     onSave: async w => {
       const g = id => $(id, w).value.trim(), n = id => g(id) === '' ? null : num(g(id));
-      const sal = n('#pSal'), sc = n('#pCard') ?? 0, sk = n('#pCash') ?? 0, adj = n('#pAdj') ?? 0;
-      if ([sal, sc, sk, adj].some(x => x !== null && Number.isNaN(x))) return toast('Controlla i numeri'), false;
+      const base = n('#pSal'), bon = tred ? n('#pBon') : null, sc = n('#pCard') ?? 0, sk = n('#pCash') ?? 0, adj = n('#pAdj') ?? 0;
+      if ([base, bon, sc, sk, adj].some(x => x !== null && Number.isNaN(x))) return toast('Controlla i numeri'), false;
+      const sal = base == null && !bon ? null : C.r2((base || 0) + (bon || 0));   // nell'Excel stipendio + tredicesima
       const k = S.state.periods.findIndex(x => x.id === p.id), r = k > 0 ? C.stats(S.state.periods[k - 1]) : null;
-      await S.save('periods', { ...p, salary: sal, startCard: sc, startCash: sk, adjust: adj, start: p.start, end: p.end, chain: r ? { card: C.r2(sc - r.card.rest), cash: C.r2(sk - r.cash.rest) } : undefined });
+      await S.save('periods', { ...p, salary: sal, bonus: bon ? C.r2(bon) : null, startCard: sc, startCash: sk, adjust: adj, start: p.start, end: p.end, chain: r ? { card: C.r2(sc - r.card.rest), cash: C.r2(sk - r.cash.rest) } : undefined });
       render();
     }
   });
@@ -602,7 +604,7 @@ function summarySheet() {
       <div class="sh-v num ${p.salary != null && st.saved < 0 ? 'neg' : ''}">${p.salary == null ? 'in attesa dello stipendio' : (st.saved >= 0 ? money(st.saved) : '−' + money(-st.saved))}</div>
     </div>
     <div class="card" style="padding:6px 16px">
-      <div class="kv"><span>Stipendio</span><b class="num">${p.salary == null ? '—' : money(p.salary)}</b></div>
+      <div class="kv"><span>Stipendio${p.bonus ? ' e tredicesima' : ''}</span><b class="num">${p.salary == null ? '—' : money(p.salary)}</b></div>
       <div class="kv"><span>Hai speso</span><b class="num">${money(st.real)}</b></div>
     </div>
     <div class="sechead"><span>Per categoria</span></div>
@@ -629,18 +631,44 @@ function openAddMenu() {
   root.querySelectorAll('.am').forEach(b => b.onclick = () => { close(); const k = b.dataset.k; if (k === 'stipendio') openSalarySheet(); else openTxSheet(null, { kind: k }); });
 }
 
-function openSalarySheet() {
-  const p = curPeriod();
-  openSheet('Stipendio', `<div class="form">
+// a dicembre c'e' anche la tredicesima: p.salary resta il totale (come la cella C4 dell'Excel, dove si sommano), p.bonus e' la parte di tredicesima
+const isDecember = p => p.start.slice(5, 7) === '12' || p.end.slice(5, 7) === '12';
+const baseSalary = p => p.salary == null ? null : C.r2(p.salary - (p.bonus || 0));
+function openSalarySheet(forceMode) {
+  const p = curPeriod(), bonus = p.bonus || 0, base = baseSalary(p);
+  const ask = isDecember(p) && !bonus;                      // la scelta serve solo finche' la tredicesima non e' registrata
+  let mode = forceMode || (ask && base > 0 ? 'tred' : 'stip');
+  const val = () => mode === 'tred' ? (bonus ? C.inAmt(bonus) : '') : (base > 0 ? C.inAmt(base) : '');
+  const { close } = openSheet(mode === 'tred' && !ask ? 'Tredicesima' : 'Stipendio', `<div class="form">
+      ${ask ? `<div class="seg" id="sMode" style="margin-bottom:12px"><button data-v="stip">Stipendio</button><button data-v="tred">Tredicesima</button></div>` : ''}
       <div class="frow"><label>Mese</label><span style="flex:1;text-align:right">${esc(periodLabel(p))}</span></div>
-      <div class="frow amount"><input id="sAmt" inputmode="decimal" placeholder="0,00" value="${p.salary != null ? C.inAmt(p.salary) : ''}" autocomplete="off"></div>
-    </div>`, {
-    onMount: w => setTimeout(() => $('#sAmt', w).focus(), 300),
+      ${bonus && mode === 'stip' ? `<button class="frow" data-tred style="width:100%;text-align:left"><label style="width:auto;flex:1">Tredicesima</label><b class="num">${money(bonus)}</b><span class="muted" style="margin-left:8px">Modifica</span></button>` : ''}
+      ${bonus && mode === 'tred' && base > 0 ? `<div class="frow"><label style="width:auto;flex:1">Stipendio</label><b class="num">${money(base)}</b></div>` : ''}
+      <div class="frow amount"><input id="sAmt" inputmode="decimal" placeholder="0,00" value="${val()}" autocomplete="off"></div>
+    </div>
+    ${isDecember(p) ? '<p class="hint" style="margin:10px 4px 0">Nel foglio Excel stipendio e tredicesima si sommano nella cella dello stipendio.</p>' : ''}`, {
+    onMount: w => {
+      const seg = $('#sMode', w);
+      if (seg) {
+        const draw = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === mode));
+        seg.querySelectorAll('button').forEach(b => b.onclick = () => { mode = b.dataset.v; draw(); $('#sAmt', w).value = val(); $('#sAmt', w).focus(); });
+        draw();
+      }
+      const t = $('[data-tred]', w); if (t) t.onclick = () => { close(); openSalarySheet('tred'); };
+      setTimeout(() => $('#sAmt', w).focus(), 300);
+    },
     onSave: async w => {
-      const v = num($('#sAmt', w).value);
-      if (!(v > 0)) return toast('Inserisci l’importo'), false;
-      await S.save('periods', { ...p, salary: C.r2(v) });
-      render(); toast('Stipendio registrato ✓');
+      const raw = $('#sAmt', w).value.trim(), v = raw === '' ? 0 : num(raw);
+      if (mode === 'tred') {
+        if (Number.isNaN(v) || v < 0 || (!v && !bonus)) return toast('Inserisci l’importo'), false;
+        const tot = C.r2((base || 0) + v);
+        await S.save('periods', { ...p, bonus: v ? C.r2(v) : null, salary: base == null && !v ? null : tot });
+        render(); toast(v ? 'Tredicesima registrata ✓' : 'Tredicesima tolta');
+      } else {
+        if (!(v > 0)) return toast('Inserisci l’importo'), false;
+        await S.save('periods', { ...p, salary: C.r2(v + bonus) });
+        render(); toast('Stipendio registrato ✓');
+      }
     }
   });
 }
@@ -1225,7 +1253,7 @@ function viewStat() {
   const ppl = C.people(), owed = ppl.filter(x => x.bal > 0).reduce((a, x) => a + x.bal, 0), owe = -ppl.filter(x => x.bal < 0).reduce((a, x) => a + x.bal, 0);
 
   // crescita dello stipendio: sempre su tutta la storia, non solo sull'anno scelto
-  const sp = ps.filter(p => p.salary > 0), salYears = [...new Set(sp.map(C.periodYear))].sort();
+  const sp = ps.filter(p => baseSalary(p) > 0).map(p => ({ ...p, salary: baseSalary(p) })), salYears = [...new Set(sp.map(C.periodYear))].sort();   // senza tredicesima
   const yAvg = y => { const l = sp.filter(p => C.periodYear(p) === y); return { n: l.length, avg: l.reduce((a, p) => a + p.salary, 0) / l.length }; };
   const dSal = sp.length >= 2 ? sp[sp.length - 1].salary - sp[0].salary : 0, pSal = sp.length >= 2 ? dSal / sp[0].salary * 100 : 0;
 
@@ -1980,8 +2008,8 @@ async function pullRemote(manual = false) {
     if (S.state.meta.syncDirty && !confirm('Su GitHub ci sono dati più recenti, ma su questo telefono ci sono modifiche non ancora inviate.\n\nOK = scarica quelli di GitHub (le modifiche non inviate si perdono)\nAnnulla = tieni quelli del telefono e inviali')) {
       await S.setMeta('syncSha', r.sha); Sync.schedule(300); return;
     }
-    const d = await Sync.download(); S.validate(d);
-    await Sync.applyRemote(r.sha, async () => { await S.importData(d, 'replace'); await S.setMeta('catV', 3); await S.setMeta('groupsV', 1); await applyMeta(d, true); });
+    const d = r.data || await Sync.download(); S.validate(d);
+    await Sync.applyRemote(r.sha, async () => { await S.importData(d, 'replace'); await S.setMeta('catV', 3); await S.setMeta('groupsV', 1); await applyMeta(d, true); }, d);
     await pruneGroups(); ui.sel = null; if (!S.period(ui.periodId)) ui.periodId = null;
     C.ensurePeriodFor(C.today()); render(); toast('Dati aggiornati da GitHub ✓');
   } catch (e) { if (manual) alert(e.message); }

@@ -34,6 +34,23 @@ async function apiError(r) {
   e.status = r.status; return e;
 }
 
+// impronta dei dati (senza la data di esportazione e senza dipendere dall'ordine): serve a capire se il file su GitHub
+// e' davvero diverso o se e' solo un invio di questo telefono di cui non e' arrivata la risposta (app chiusa durante l'invio)
+function canon(x) {
+  if (Array.isArray(x)) {
+    const a = x.map(canon);
+    return a.every(o => o && typeof o === 'object' && 'id' in o) ? a.sort((p, q) => String(p.id) < String(q.id) ? -1 : String(p.id) > String(q.id) ? 1 : 0) : a;
+  }
+  if (x && typeof x === 'object') { const o = {}; for (const k of Object.keys(x).sort()) if (k !== 'exportedAt' && x[k] !== undefined) o[k] = canon(x[k]); return o; }
+  return x;
+}
+export async function fingerprint(d) {
+  const bytes = new TextEncoder().encode(JSON.stringify(canon(d)));
+  if (crypto.subtle) return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
+  let h = 2166136261; for (const b of bytes) h = Math.imul(h ^ b, 16777619);   // senza https: un hash semplice basta
+  return (h >>> 0).toString(16) + ':' + bytes.length;
+}
+
 async function put(c, sha, body) {
   return fetch(`${API}/repos/${c.repo}/contents/${path(c)}`, {
     method: 'PUT', headers: { ...hdr(c.token), 'Content-Type': 'application/json' },
@@ -48,7 +65,9 @@ export async function push() {
   if (!navigator.onLine) { say('Offline: sincronizzo appena torna la rete'); return; }
   running = true; say('Sincronizzazione…', true);
   try {
-    const body = toBase64(JSON.stringify(S.exportData()));
+    const data = S.exportData(), fp = await fingerprint(data);
+    const body = toBase64(JSON.stringify(data));
+    await S.setMeta('syncSent', fp);   // se la risposta di GitHub si perde, all'avvio riconosco questo file come mio
     let sha = S.state.meta.syncSha ?? await remoteSha(c);
     let r = await put(c, sha, body);
     if (r.status === 409 || r.status === 422) {
@@ -57,7 +76,8 @@ export async function push() {
     }
     if (!r.ok) throw await apiError(r);
     const j = await r.json();
-    await S.setMeta('syncSha', j.content.sha); await S.setMeta('syncDirty', false);
+    await S.setMeta('syncSha', j.content.sha); await S.setMeta('syncHash', fp);
+    if (await fingerprint(S.exportData()) === fp) await S.setMeta('syncDirty', false);   // modifiche arrivate durante l'invio: restano da inviare
     await S.setMeta('lastSync', new Date().toISOString());
     say('');
   } catch (e) {
@@ -84,22 +104,37 @@ export function flush() { if (config() && S.state.meta.syncDirty) { clearTimeout
 export function resumeIfDirty() { if (config() && S.state.meta.syncDirty) schedule(500); }
 
 // confronta il file su GitHub con l'ultimo che questo telefono ha inviato o scaricato
-// -> { changed, sha } oppure null (nessuna rete, sincronizzazione spenta, controllo gia' fatto da poco)
+// -> { changed, sha, data } oppure null (nessuna rete, sincronizzazione spenta, controllo gia' fatto da poco)
+// Se il file e' cambiato solo di "versione" ma il contenuto e' quello del telefono (stesso contenuto, oppure un invio
+// di questo telefono di cui non e' arrivata la risposta) non e' un dato piu' recente: lo adotto senza chiedere nulla.
 export async function check(force = false) {
   const c = config(); if (!c || running || !navigator.onLine) return null;
   if (!force && Date.now() - lastCheck < 15000) return null;
   lastCheck = Date.now();
   const sha = await remoteSha(c);
   if (!sha) return null;
-  return { changed: sha !== S.state.meta.syncSha, sha };
+  if (sha === S.state.meta.syncSha) return { changed: false, sha };
+  const data = await download(), fp = await fingerprint(data), m = S.state.meta;
+  if (fp === await fingerprint(S.exportData())) {   // identico a quello che c'e' sul telefono
+    await S.setMeta('syncSha', sha); await S.setMeta('syncHash', fp); await S.setMeta('syncDirty', false);
+    await S.setMeta('lastSync', new Date().toISOString()); onStatus();
+    return { changed: false, sha };
+  }
+  if (fp === m.syncSent || fp === m.syncHash) {        // e' un invio di questo telefono: tengo i dati del telefono e mando le modifiche dopo
+    await S.setMeta('syncSha', sha); await S.setMeta('syncHash', fp);
+    schedule(300);
+    return { changed: false, sha };
+  }
+  return { changed: true, sha, data };
 }
 
 // sostituisce i dati locali con quelli scaricati senza rimandarli subito su GitHub
-export async function applyRemote(sha, importFn) {
+export async function applyRemote(sha, importFn, data) {
   quiet = true; clearTimeout(timer);
   try {
     await importFn();
     await S.setMeta('syncSha', sha); await S.setMeta('syncDirty', false);
+    if (data) await S.setMeta('syncHash', await fingerprint(data));
     await S.setMeta('lastSync', new Date().toISOString());
   } finally { quiet = false; onStatus(); }
 }
