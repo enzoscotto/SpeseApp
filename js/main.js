@@ -85,7 +85,15 @@ function openSheet(title, body, { onSave, saveLabel = 'Salva', deleteLabel, onMo
     ? `<div class="foot">${deleteLabel ? `<button class="fbtn del" data-del>${esc(deleteLabel)}</button>` : ''}${onSave ? `<button class="fbtn save" data-save>${esc(saveLabel)}</button>` : ''}</div>` : '';
   wrap.innerHTML = `<div class="back"></div><div class="sheet" role="dialog"><div class="head"><button data-x>Chiudi</button><h2>${esc(title)}</h2><span style="width:52px"></span></div><div class="body">${body}</div>${foot}</div>`;
   root.appendChild(wrap);
-  const close = () => wrap.remove();
+  const close = () => {      // con le animazioni il foglio scende (240 ms) invece di sparire; senza, sparisce come sempre
+    if (!animOn() || !wrap.isConnected) { wrap.remove(); return; }
+    if (wrap.dataset.closing) return;
+    wrap.dataset.closing = '1'; wrap.style.pointerEvents = 'none';
+    const sh = $('.sheet', wrap), bk = $('.back', wrap);
+    sh.animate([{ transform: getComputedStyle(sh).transform === 'none' ? 'none' : getComputedStyle(sh).transform }, { transform: 'translateY(100%)' }], { duration: 240, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' });
+    bk.animate([{ opacity: getComputedStyle(bk).opacity }, { opacity: 0 }], { duration: 240, easing: 'ease', fill: 'forwards' });
+    setTimeout(() => wrap.remove(), 240);
+  };
   $('.back', wrap).onclick = close; $('[data-x]', wrap).onclick = close;
   swipeToClose(wrap);
   if (onSave) $('[data-save]', wrap).onclick = async () => { if ((await onSave(wrap)) !== false) close(); };
@@ -136,7 +144,7 @@ function render() {
   renderTabs();
   const v = $('#view'), y0 = window.scrollY;
   v.innerHTML = ({ mese: viewMese, stat: viewStat, altro: viewAltro })[ui.tab]();
-  if (ui.tab === 'mese') { renderList(); fitBx(); wheelTo(0); }
+  if (ui.tab === 'mese') { renderList(); fitBx(); wheelTo(0); rollBalances(); }
   if (ui.tab === 'stat') { const b = $('.bars.sc'); if (b) b.scrollLeft = b.scrollWidth; }
   renderSelBar();
   renderFab();
@@ -307,7 +315,7 @@ function viewMese() {
     <button class="dbox saved ${p.salary != null && st.saved < 0 ? 'bad' : ''}" data-act="summary"><span>Risparmiato</span><b class="num">${p.salary == null ? '—' : (st.saved >= 0 ? money(st.saved) : '−' + money(-st.saved))}</b></button>
   </div>
   </div>
-  <div class="seg acctseg" id="acctSeg">${['tutti', 'carta', 'contanti'].map(a => `<button data-act="acct" data-id="${a}" class="${ui.acct === a ? 'on' : ''}">${{ tutti: 'Tutti', carta: 'Carta', contanti: 'Contanti' }[a]}</button>`).join('')}</div>
+  <div class="seg acctseg" id="acctSeg" style="--i:${['tutti', 'carta', 'contanti'].indexOf(ui.acct)}">${['tutti', 'carta', 'contanti'].map(a => `<button data-act="acct" data-id="${a}" class="${ui.acct === a ? 'on' : ''}">${{ tutti: 'Tutti', carta: 'Carta', contanti: 'Contanti' }[a]}</button>`).join('')}</div>
   ${ui.catf || ui.allMonths ? `<button class="activef" data-act="clearFilters">${esc(ui.catf === '__none' ? 'Senza categoria' : ui.catf || 'Tutte le categorie')}${ui.allMonths ? ' · tutti i mesi' : ''}<i>✕</i></button>` : ''}
   <div id="listBox"></div>`;
 }
@@ -356,9 +364,22 @@ function rowHtml(t, showAcct, showPeriod, sub, plain, extra) {
     (t.cats2 || []).map(c => `<span class="tag cat" style="--cc:${C.catColor(c)}">${esc(c)}</span>`).join(''), tripChip(t),
     debt ? `<span class="tag dbt">${esc(debt.person)}</span>` : '', un, showPeriod ? `<span class="muted">${esc(fmtShort(t.date))}</span>` : '', extra || ''].join('');
   const title = esc(t.cat === 'Riconversione' && t.pair ? display(t) : (t.desc || t.category || '—'));
+  const pos = acctPos(), acct = t.account === 'carta' ? 'carta' : 'cash';
+  const acc = `<i class="acc p-${pos} ${acct}" aria-label="${acct === 'carta' ? 'Carta' : 'Contanti'}">${ACC_IC[acct]}</i>`;
   const selOn = !plain && ui.sel?.has(t.id), lock = !plain && ui.sel && lockedIds.has(t.id), chk = !plain && ui.sel ? `<span class="chk ${selOn ? 'on' : ''} ${lock ? 'lk' : ''}"></span>` : '';
-  return `<button class="mv ${selOn ? 'selected' : ''} ${lock ? 'lock' : ''} ${cc ? 'cc' : ''} ${t.unpaid ? 'unp' : ''} ${sub ? 'sub' : ''} ${t.account === 'carta' ? 'ac-carta' : 'ac-cash'}" ${cc ? `style="--cc:${cc}"` : ''} data-act="editTx" data-id="${t.id}">${chk}<div class="ico">${ico}<i class="acc ${t.account === 'carta' ? 'carta' : 'cash'}" aria-label="${t.account === 'carta' ? 'Carta' : 'Contanti'}">${ACC_IC[t.account === 'carta' ? 'carta' : 'cash']}</i></div><div class="main"><div class="mvt">${title}</div><div class="chips2">${chips}</div></div>
-    <div class="amtc"><div class="amt num ${t.kind === 'in' ? 'pos' : 'neg'}">${t.kind === 'in' ? '+' : '−'}${moneyRaw(t.amount)}</div></div></button>`;
+  return `<button class="mv ${selOn ? 'selected' : ''} ${lock ? 'lock' : ''} ${cc ? 'cc' : ''} ${t.unpaid ? 'unp' : ''} ${sub ? 'sub' : ''} ${t.account === 'carta' ? 'ac-carta' : 'ac-cash'}" ${cc ? `style="--cc:${cc}"` : ''} data-act="editTx" data-id="${t.id}">${chk}<div class="ico">${ico}${pos === 'ico' ? acc : ''}</div><div class="main"><div class="mvt">${pos === 'title' ? acc : ''}${title}</div><div class="chips2">${pos === 'tags' ? acc : ''}${chips}</div></div>
+    <div class="amtc">${pos === 'amt' ? acc : ''}<div class="amt num ${t.kind === 'in' ? 'pos' : 'neg'}">${t.kind === 'in' ? '+' : '−'}${moneyRaw(t.amount)}</div></div></button>`;
+}
+// Stile Impeccable: un prelievo o un versamento (due movimenti legati da `pair`) si vede come una riga sola, conto di partenza -> conto d'arrivo.
+// Toccandola si apre il movimento in uscita, che gestisce gia' anche l'altra meta'.
+function pairRowHtml(a, b) {
+  const from = a.kind === 'out' ? a : b, to = from === a ? b : a;
+  const k = x => x.account === 'carta' ? 'carta' : 'cash';
+  const title = from.account === 'carta' && to.account === 'contanti' ? 'Prelievo' : from.account === 'contanti' && to.account === 'carta' ? 'Versamento' : esc(from.desc || 'Giroconto');
+  const fk = x => `<i class="fk ${k(x)}">${ACC_IC[k(x)]}</i>`;
+  return `<button class="mv pairrow" data-act="editTx" data-id="${from.id}"><div class="ico">${glyph('Riconversione')}</div><div class="main"><div class="mvt">${title}</div>
+    <div class="chips2"><span class="flow">${fk(from)}<span class="num">−${moneyRaw(from.amount)}</span><span class="arr">→</span>${fk(to)}<span class="num">+${moneyRaw(to.amount)}</span></span></div></div>
+    <div class="amtc"><div class="amt num mut">${moneyRaw(from.amount)}</div></div></button>`;
 }
 // ---------- gruppi di movimenti ----------
 // Un gruppo ha un nome (meta.groups[gid]) e i suoi movimenti hanno `gid`. Il gruppo e' sempre una tua scelta.
@@ -370,15 +391,27 @@ const groupsClosed = () => { try { return localStorage.getItem('gclosed') === '1
 // Su <html>: data-acctmark (il segno) e data-noacct (nasconde la scritta). Sostituisce il vecchio interruttore 'acctchip'.
 const ACCTMARK = { icon: ['Segno sull’icona', 'Una piccola carta blu o una banconota verde sull’icona della categoria'], chip: ['Scritta', 'Carta o Contanti scritto sotto il titolo'], both: ['Segno e scritta', 'Tutti e due'], none: ['Solo il colore', 'Nessun segno: il conto si vede dal colore della riga'] };
 const acctMark = () => { try { const v = localStorage.getItem('acctmark'); return ACCTMARK[v] ? v : 'icon'; } catch { return 'icon'; } };
+// dove sta il segno sulla riga (chiave 'acctpos'): ico = angolo dell'icona della categoria, title = prima del titolo, tags = nella riga sotto il titolo, amt = accanto all'importo
+const ACCTPOS = { ico: ['Sull’icona della categoria', 'Nell’angolo in basso a destra'], title: ['Prima del titolo', 'All’inizio del nome del movimento'], tags: ['Sotto il titolo', 'Primo della riga con le categorie'], amt: ['Accanto all’importo', 'A sinistra della cifra'] };
+const acctPos = () => { try { const v = localStorage.getItem('acctpos'); return ACCTPOS[v] ? v : 'ico'; } catch { return 'ico'; } };
 const applyAcctChip = () => {
   const r = document.documentElement, m = acctMark();
   if (m === 'chip' || m === 'both') delete r.dataset.noacct; else r.dataset.noacct = '1';
   if (m === 'icon' || m === 'both') r.dataset.acctmark = '1'; else delete r.dataset.acctmark;
 };
 function acctSheet() {
-  const cur = acctMark();
-  openSheet('Conto sul movimento', `<div class="list">${Object.entries(ACCTMARK).map(([k, [n, d]]) => `<button class="row" data-m="${k}"><div class="main"><div class="ttl">${n}${cur === k ? ' ✓' : ''}</div><div class="sm">${d}</div></div></button>`).join('')}</div>`, {
-    onMount: (w, close) => w.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { try { localStorage.setItem('acctmark', b.dataset.m); } catch { /* ignore */ } applyAcctChip(); close(); render(); })
+  const list = (obj, cur, attr) => `<div class="list">${Object.entries(obj).map(([k, [n, d]]) => `<button class="row" data-${attr}="${k}"><div class="main"><div class="ttl">${n}${cur === k ? ' ✓' : ''}</div><div class="sm">${d}</div></div></button>`).join('')}</div>`;
+  const hd = t => `<div class="sechead" style="margin:14px 4px 8px"><span>${t}</span></div>`;
+  const body = () => hd('Cosa mostrare') + list(ACCTMARK, acctMark(), 'm') + (acctMark() === 'icon' || acctMark() === 'both' ? hd('Posizione del segno') + list(ACCTPOS, acctPos(), 'p') : '');
+  openSheet('Conto sul movimento', '<div id="accBody"></div>', {
+    onMount: w => {
+      const draw = () => {
+        $('#accBody', w).innerHTML = body();
+        w.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { try { localStorage.setItem('acctmark', b.dataset.m); } catch { /* ignore */ } applyAcctChip(); render(); draw(); });
+        w.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { try { localStorage.setItem('acctpos', b.dataset.p); } catch { /* ignore */ } render(); draw(); });
+      };
+      draw();
+    }
   });
 }
 const setGroupsClosed = v => { try { localStorage.setItem('gclosed', v ? '1' : '0'); } catch { /* ignore */ } };
@@ -467,18 +500,79 @@ function renderList(box = $('#listBox'), limit = 2000) {
   if (!items.length) { box.innerHTML = `<div class="empty">${global || ui.catf ? 'Nessun movimento con questi filtri' : 'Nessun movimento.<br>Tocca + per aggiungerne uno.'}</div>`; return; }
   // nelle sezioni Carta e Contanti i movimenti si vedono per intero, senza i riquadri dei gruppi
   const entries = groupsOn() && ui.acct === 'tutti' ? groupItems(items.map(([t]) => t)) : items.map(([t]) => ({ t }));
-  let html = '', day = null, shown = entries.slice(0, global ? 300 : limit), buf = [], dsum = 0;
-  const flush = () => { if (day) html += `<div class="dayh"><span>${esc(relDay(day))}</span><span class="num">${signed(dsum)}</span></div><div class="mvs">${buf.join('')}</div>`; buf = []; dsum = 0; };
+  let html = '', day = null, shown = entries.slice(0, global ? 300 : limit), buf = [], dsum = 0, dc = 0, dk = 0;
+  const imp = isImp() && ui.acct === 'tutti';
+  // giroconti da unire: le due meta' visibili, fuori dai gruppi, nello stesso giorno (non durante la selezione)
+  const pairs = new Map();
+  if (imp && !ui.sel) for (const en of shown) if (!en.gid && en.t.pair) { const l = pairs.get(en.t.pair) || []; l.push(en.t); pairs.set(en.t.pair, l); }
+  const done = new Set();
+  const addAcc = x => { if (x.account === 'carta') dc += netOf(x); else dk += netOf(x); };
+  const dacc = () => imp && (dc || dk) ? `<span class="dacc">${dc ? `<span class="num c-carta">${signed(dc)}</span>` : ''}${dk ? `<span class="num c-cash">${signed(dk)}</span>` : ''}</span>` : '';
+  const flush = () => { if (day) html += `<div class="dayh"><span>${esc(relDay(day))}</span><span class="num">${signed(dsum)}</span>${dacc()}</div><div class="mvs">${buf.join('')}</div>`; buf = []; dsum = 0; dc = 0; dk = 0; };
   for (const en of shown) {
     const date = en.gid ? en.kids[0].date : en.t.date;
     if (date !== day) { flush(); day = date; }
-    if (en.gid) { buf.push(groupHtml(en, ui.acct === 'tutti', global)); dsum += gTotal(en.kids); }
-    else { buf.push(rowHtml(en.t, ui.acct === 'tutti', global)); dsum += netOf(en.t); }
+    if (en.gid) { buf.push(groupHtml(en, ui.acct === 'tutti', global)); dsum += gTotal(en.kids); en.kids.forEach(addAcc); continue; }
+    dsum += netOf(en.t); addAcc(en.t);
+    const pr = en.t.pair && pairs.get(en.t.pair);
+    if (pr && pr.length === 2 && pr[0].date === pr[1].date && pr[0].account !== pr[1].account) {
+      if (!done.has(en.t.pair)) { done.add(en.t.pair); buf.push(pairRowHtml(pr[0], pr[1])); }
+      continue;
+    }
+    buf.push(rowHtml(en.t, ui.acct === 'tutti', global));
   }
   flush();
   if (global) html = `<div class="muted" style="margin:10px 4px 0;font-size:13px">${items.length} risultati${items.length > 300 ? ' (primi 300)' : ''} · totale ${signed(items.reduce((s, [t]) => s + (t.kind === 'in' ? t.amount : -t.amount), 0))}</div>` + html;
   box.innerHTML = html;
   markChipOverflow(box);
+  animateNewRows(box);
+}
+// ---------- animazioni (skill di Emil Kowalski): solo con Impostazioni > Aspetto > Animazioni accese ----------
+// una riga appena aggiunta entra (dopo che il foglio e' sceso), le cifre dei saldi che cambiano scorrono, il filtro Carta/Contanti fa scivolare la lista
+let lastList = null;
+function animateNewRows(box) {
+  const ids = new Set([...box.querySelectorAll('.mv[data-id]')].map(r => r.dataset.id));
+  const sig = [ui.periodId, ui.acct, ui.q, ui.catf, ui.allMonths].join('|'), prev = lastList;
+  lastList = { sig, ids };
+  if (!animOn() || !prev || prev.sig !== sig) return;
+  const fresh = [...box.querySelectorAll('.mv[data-id]')].filter(r => !prev.ids.has(r.dataset.id));
+  if (!fresh.length || fresh.length > 3) return;
+  const closing = !!document.querySelector('#sheetRoot [data-closing]');
+  fresh.forEach(r => r.animate([{ opacity: 0, transform: 'translateY(-6px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE, delay: closing ? 200 : 40, fill: 'backwards' }));
+}
+let lastBal = null;
+function rollBalances() {
+  const els = [...document.querySelectorAll('#topArea .bx-v, #topArea .dbox b')], vals = els.map(e => e.textContent), prev = lastBal;
+  lastBal = { pid: ui.periodId, vals };
+  if (!animOn() || privacyOn() || !prev || prev.pid !== ui.periodId) return;
+  els.forEach((el, i) => { if (prev.vals[i] != null && prev.vals[i] !== vals[i]) rollDigits(el, prev.vals[i], vals[i]); });
+}
+function rollDigits(el, from, to) {      // solo le cifre cambiate scorrono verso l'alto
+  const a = from.padStart(to.length), b = to.padStart(from.length);
+  el.innerHTML = `<span class="roll">${[...b].map((ch, i) => a[i] === ch ? `<span class="d"><i>${esc(ch)}</i></span>` : `<span class="d go" style="--dl:${(b.length - i) * 18}ms"><i class="o">${esc(a[i].trim())}</i><i class="n">${esc(ch)}</i></span>`).join('')}</span>`;
+  setTimeout(() => { if (el.querySelector('.roll')) el.textContent = to; }, 700);
+}
+// filtro Tutti / Carta / Contanti: le righe dell'altro conto svaniscono, le altre scivolano al loro posto (FLIP), l'indicatore scorre
+function filterTo(to) {
+  const order = ['tutti', 'carta', 'contanti'], fromI = order.indexOf(ui.acct), box = $('#listBox');
+  if (!animOn() || !box || ui.acct === to) { ui.acct = to; render(); return; }
+  const key = el => el.classList.contains('dayh') ? 'd:' + el.firstElementChild?.textContent : el.dataset.act + ':' + el.dataset.id;
+  const vh = innerHeight, inView = el => { const r = el.getBoundingClientRect(); return r.bottom > -40 && r.top < vh + 40; };
+  const before = new Map([...box.querySelectorAll('.dayh, .mv[data-id]')].filter(inView).map(el => [key(el), el.getBoundingClientRect().top]));
+  const other = to === 'carta' ? '.ac-cash' : '.ac-carta';
+  const leaving = to === 'tutti' ? [] : [...box.querySelectorAll(`.mv${other}, .mv.gh, .mv.pairrow`)].filter(inView);
+  leaving.forEach(el => el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], { duration: 140, easing: EASE, fill: 'forwards' }));
+  setTimeout(() => {
+    ui.acct = to; render();
+    const seg = $('#acctSeg');
+    if (seg) { seg.style.transition = 'none'; seg.style.setProperty('--i', fromI); seg.getBoundingClientRect(); seg.style.transition = ''; seg.style.setProperty('--i', order.indexOf(to)); }
+    const nb = $('#listBox'); if (!nb) return;
+    [...nb.querySelectorAll('.dayh, .mv[data-id]')].filter(inView).forEach(el => {
+      const t0 = before.get(key(el));
+      if (t0 == null) el.animate([{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE, delay: 60, fill: 'backwards' });
+      else { const d = t0 - el.getBoundingClientRect().top; if (Math.abs(d) > 1) el.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 280, easing: EASE }); }
+    });
+  }, leaving.length ? 130 : 0);
 }
 // Scuro Moderno: le chip di un movimento stanno su una riga; dove non ci stanno si scorrono di lato (classe ovf: sfumatura a destra, niente cambio mese trascinando li')
 function markChipOverflow(box) {
@@ -1507,10 +1601,12 @@ function viewAltro() {
   <button class="sethero" data-act="syncSheet"><span class="sg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${ICONS['cloud-sync']}"/></svg></span><span style="flex:1;min-width:0;text-align:left"><b>Sincronizzazione GitHub</b><small>${esc(syncLine())}</small></span>${go}</button>
   <div class="setstats"><div><span>Mesi</span><b class="num">${S.state.periods.length}</b></div><div><span>Movimenti</span><b class="num">${n}</b></div><div><span>Debiti</span><b class="num">${S.state.debts.length}</b></div></div>
   ${sec('Aspetto',
+    row('stileSheet', 'palette', '#B07BFF', 'Stile', STILI[stilePref()][0]) +
     row('themeSheet', 'theme-light-dark', '#7C7BFF', 'Tema', { auto: 'Automatico (come l’iPhone)', light: 'Chiaro', dark: 'Scuro' }[themePref()]) +
+    sw('anim', animPref(), 'swap-horizontal', '#FF8A5B', 'Animazioni', animPref() ? (reduceMotion() ? 'Accese, ma l’iPhone ha “Riduci movimento”' : 'Fogli, filtro, righe nuove e saldi si muovono') : 'Spente: tutto cambia senza movimento') +
     row('colorSheet', 'palette-swatch', '#FF9F4A', 'Colori', 'Carta, Contanti, entrate, uscite') +
     row('mvStyleSheet', 'view-list', '#4DB8E8', 'Colori dei movimenti', MVS[mvStyle()]) +
-    row('acctSheet', 'credit-card', '#4DB8E8', 'Conto sul movimento', ACCTMARK[acctMark()][0]))}
+    row('acctSheet', 'credit-card', '#4DB8E8', 'Conto sul movimento', ACCTMARK[acctMark()][0] + (acctMark() === 'icon' || acctMark() === 'both' ? ' · ' + ACCTPOS[acctPos()][0].toLowerCase() : '')))}
   ${sec('Movimenti',
     sw('groups', groupsOn(), 'folder-multiple', '#F5B84B', 'Raggruppa movimenti', 'Gruppi con nome e totale') +
     sw('gclosed', groupsClosed(), 'unfold-less-horizontal', '#F5B84B', 'Gruppi chiusi', 'Si aprono con la freccia') +
@@ -1792,7 +1888,26 @@ function openGroupSheet(gid) {
 // Dalla v96 c'e' un solo stile, Scuro Moderno (nel codice ancora "foglio"), in scuro o in chiaro (vedi "tema").
 // Classico, Nitido e Liquid Glass sono stati tolti: foglio.css si appoggia ancora a style.css + nitido.css (data-ui="nitido").
 function uiPref() { return 'foglio'; }
-function setUiAttrs() { const r = document.documentElement; r.dataset.ui = 'nitido'; r.dataset.foglio = '1'; delete r.dataset.glass; }
+// Stile (Impostazioni > Aspetto > Stile): Classico = Scuro Moderno com'era; Impeccable = rifinito con la skill impeccable
+// (saldi Carta/Contanti come legenda col loro segno, totale del giorno per conto, giroconti su una riga, etichette normali). html[data-stile="impeccable"].
+const STILI = { classico: ['Classico', 'Lo Scuro Moderno di sempre'], impeccable: ['Impeccable', 'Saldi di Carta e Contanti col loro segno, totale del giorno per conto, prelievi e versamenti su una riga sola, etichette normali al posto del maiuscoletto'] };
+function stilePref() { try { return localStorage.getItem('stile') === 'impeccable' ? 'impeccable' : 'classico'; } catch { return 'classico'; } }
+const isImp = () => stilePref() === 'impeccable';
+// Animazioni nuove (skill di Emil Kowalski), accese di base: html[data-anim]. Con "Riduci movimento" dell'iPhone restano spente.
+function animPref() { try { return localStorage.getItem('anim') !== '0'; } catch { return true; } }
+const animOn = () => animPref() && !reduceMotion();
+const EASE = 'cubic-bezier(.23,1,.32,1)';
+function setUiAttrs() {
+  const r = document.documentElement; r.dataset.ui = 'nitido'; r.dataset.foglio = '1'; delete r.dataset.glass;
+  if (isImp()) r.dataset.stile = 'impeccable'; else delete r.dataset.stile;
+  if (animPref()) r.dataset.anim = '1'; else delete r.dataset.anim;
+}
+function stileSheet() {
+  const cur = stilePref();
+  openSheet('Stile', `<div class="list">${Object.entries(STILI).map(([k, [n, d]]) => `<button class="row" data-s="${k}"><div class="main"><div class="ttl">${n}${cur === k ? ' ✓' : ''}</div><div class="sm">${d}</div></div></button>`).join('')}</div>`, {
+    onMount: (w, close) => w.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { try { localStorage.setItem('stile', b.dataset.s); } catch { /* ignore */ } setUiAttrs(); close(); render(); })
+  });
+}
 const isFoglio = () => true;
 function applyThemeColor() {      // colore della barra di stato, come lo sfondo del tema
   const c = document.documentElement.dataset.theme === 'light' ? '#F4F5F8' : '#0B0C10';
@@ -1800,13 +1915,13 @@ function applyThemeColor() {      // colore della barra di stato, come lo sfondo
 }
 
 // ---------- colori dei movimenti ----------
-const MVS = { rail: 'Striscia a lato', soft: 'Sfondo tenue', solid: 'Barra piena' };
+const MVS = { rail: 'Striscia a lato', soft: 'Sfondo tenue', solid: 'Barra piena', none: 'Nessun colore' };
 const mvKey = () => 'mvsN';
 const mvDefault = () => 'rail';
 function mvStyle() { try { const v = localStorage.getItem(mvKey()); return MVS[v] ? v : mvDefault(); } catch { return mvDefault(); } }
 function applyMvStyle(v) { document.documentElement.dataset.mvs = v; try { localStorage.setItem(mvKey(), v); } catch { /* ignore */ } }
 function mvStyleSheet() {
-  const cur = mvStyle(), d = { rail: 'Movimento neutro con una striscia blu (carta) o verde (contanti) a sinistra', soft: 'Tutta la barra con una tinta leggera del colore del conto', solid: 'Barra piena blu o verde con il testo bianco' };
+  const cur = mvStyle(), d = { rail: 'Movimento neutro con una striscia blu (carta) o verde (contanti) a sinistra', soft: 'Tutta la barra con una tinta leggera del colore del conto', solid: 'Barra piena blu o verde con il testo bianco', none: 'Riga neutra: il conto si vede solo dal segno o dalla scritta (Conto sul movimento)' };
   openSheet('Colori dei movimenti', `<div class="list">${Object.keys(MVS).map(k => `<button class="row" data-s="${k}"><div class="main"><div class="ttl">${MVS[k]}${cur === k ? ' ✓' : ''}</div><div class="sm">${d[k]}</div></div></button>`).join('')}</div>`, {
     onMount: (w, close) => w.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { applyMvStyle(b.dataset.s); close(); render(); })
   });
@@ -2162,7 +2277,7 @@ const actions = {
   next: () => { const id = neighborId(1); if (id) slideTo(id); },
   pickPeriod, editPeriod, summary: summarySheet, periodInfo,
   gotoPeriod: el => { ui.q = ''; $('#sheetRoot').innerHTML = ''; slideTo(el.dataset.id); },
-  acct: el => { ui.acct = el.dataset.id; render(); },
+  acct: el => filterTo(el.dataset.id),
   editTx: el => ui.sel ? toggleSel(el.dataset.id) : openTxSheet(S.state.transactions.find(t => t.id === el.dataset.id)),
   selMode: () => { const a = anchorOf(); ui.sel = ui.sel ? null : new Set(); render(); restoreAnchor(a); },
   createGroup,
@@ -2180,7 +2295,7 @@ const actions = {
     ids.forEach(id => all ? ui.sel.delete(id) : ui.sel.add(id)); renderList(); renderSelBar();
   },
   selActions, lpSheet, insModeSheet, tripSheet: el => tripSheet(el.dataset.id), newTrip: () => tripSheet(null),
-  mvStyleSheet, acctSheet,
+  mvStyleSheet, acctSheet, stileSheet,
   toggleGroup: el => { if (ui.open.has(el.dataset.id)) ui.open.delete(el.dataset.id); else ui.open.add(el.dataset.id); renderList(); },
   newPerson, debtsSheet, person: el => { $('#sheetRoot').innerHTML = ''; openPerson(el.dataset.id); },
   statYear: el => { ui.statYear = el.dataset.id; render(); },
@@ -2197,6 +2312,7 @@ const actions = {
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && actions[el.dataset.act]) { e.preventDefault(); actions[el.dataset.act](el); } });
 document.addEventListener('change', e => { const el = e.target; if (el.matches && el.matches('[data-import]') && el.files[0]) { doImport(el.files[0], el.dataset.import); el.value = ''; } });
+document.addEventListener('change', e => { if (e.target.matches?.('[data-anim]')) { try { localStorage.setItem('anim', e.target.checked ? '1' : '0'); } catch { /* ignore */ } setUiAttrs(); render(); } });
 document.addEventListener('change', e => { if (e.target.matches?.('[data-keypad]')) { try { localStorage.setItem('keypad', e.target.checked ? '1' : '0'); } catch { /* ignore */ } render(); } if (e.target.matches?.('[data-groups]')) setGroupsOn(e.target.checked); if (e.target.matches?.('[data-gclosed]')) { setGroupsClosed(e.target.checked); ui.open.clear(); } });
 document.addEventListener('change', e => { if (e.target.id === 'catf') { ui.catf = e.target.value; renderList(); } });
 document.addEventListener('input', e => { if (e.target.id === 'q') { ui.q = e.target.value; renderList(); } });

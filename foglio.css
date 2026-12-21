@@ -532,29 +532,101 @@
   & .fdots{justify-content:space-between}
 }
 
-/* ---------- segno del conto sull'icona della categoria (v98, Impostazioni > Aspetto > Conto sul movimento) ----------
-   Una piccola carta blu o banconota verde nell'angolo in basso a destra dell'icona: il conto si legge dalla forma
-   oltre che dal colore. Il bordo attorno al segno ha il colore della riga sotto, cosi' sembra "ritagliato". */
+/* ---------- segno del conto (v98, posizioni dalla v99; Impostazioni > Aspetto > Conto sul movimento) ----------
+   Una piccola carta blu o banconota verde: il conto si legge dalla forma oltre che dal colore.
+   p-ico = angolo dell'icona della categoria (bordo "ritagliato" nel colore della riga, --ring); p-title, p-tags, p-amt = in linea. */
 :root[data-ui="nitido"][data-foglio]{
   & .mv .ico{position:relative}
-  & .mv .ico .acc{display:none}
-  &[data-acctmark] .mv .ico .acc{display:grid;place-items:center;position:absolute;right:-5px;bottom:-4px;width:19px;height:19px;border-radius:7px;color:#fff;
-    background:var(--carta);box-shadow:0 0 0 2.5px var(--ring,var(--s1))}
-  &[data-acctmark] .mv .ico .acc.cash{background:var(--cash)}
-  &[data-acctmark] .mv .ico .acc svg{width:12px;height:12px}
-  &[data-acctmark][data-theme="dark"] .mv .ico .acc{color:var(--bg)}
-  &[data-acctmark] .mv.sub .ico .acc{width:16px;height:16px;border-radius:6px;right:-4px;bottom:-3px}
-  &[data-acctmark] .mv.sub .ico .acc svg{width:10px;height:10px}
+  & .acc{display:none}
+  &[data-acctmark] .mv .acc,& .fk{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border-radius:6px;color:#fff;background:var(--carta)}
+  &[data-acctmark] .mv .acc.cash,& .fk.cash{background:var(--cash)}
+  &[data-acctmark] .mv .acc svg,& .fk svg{width:12px;height:12px}
+  &[data-theme="dark"][data-acctmark] .mv .acc,&[data-theme="dark"] .fk{color:var(--bg)}
+  &[data-acctmark] .mv .acc.p-ico{position:absolute;right:-5px;bottom:-4px;width:19px;height:19px;border-radius:7px;box-shadow:0 0 0 2.5px var(--ring,var(--s1))}
+  &[data-acctmark] .mv.sub .acc.p-ico{width:16px;height:16px;border-radius:6px;right:-4px;bottom:-3px}
+  &[data-acctmark] .mv.sub .acc.p-ico svg{width:10px;height:10px}
+  &[data-acctmark] .mv .acc.p-title{vertical-align:-3px;margin-right:7px}
+  &[data-acctmark] .mv .acc.p-tags{width:17px;height:17px;border-radius:6px}
+  &[data-acctmark] .mv .amtc:has(.p-amt){display:flex;align-items:center;gap:8px}
   &[data-mvs="soft"] .mv.ac-carta{--ring:color-mix(in srgb,var(--carta) 36%,var(--s1))}
   &[data-mvs="soft"] .mv.ac-cash{--ring:color-mix(in srgb,var(--cash) 32%,var(--s1))}
   &[data-theme="light"][data-mvs="soft"] .mv.ac-carta{--ring:color-mix(in srgb,var(--carta) 24%,var(--s1))}
   &[data-theme="light"][data-mvs="soft"] .mv.ac-cash{--ring:color-mix(in srgb,var(--cash) 24%,var(--s1))}
   &[data-mvs="solid"] .mv.ac-carta{--ring:color-mix(in srgb,var(--carta) 34%,var(--s1))}
   &[data-mvs="solid"] .mv.ac-cash{--ring:color-mix(in srgb,var(--cash) 26%,var(--s1))}
-  /* barra piena chiara: la riga e' gia' blu o verde, il segno diventa bianco col disegno colorato */
+  /* barra piena: la riga e' gia' blu o verde, il segno diventa chiaro col disegno colorato */
   &[data-theme="light"][data-mvs="solid"] .mv.ac-carta{--ring:var(--carta)}
   &[data-theme="light"][data-mvs="solid"] .mv.ac-cash{--ring:var(--cash)}
-  &[data-acctmark][data-theme="light"][data-mvs="solid"] .mv .ico .acc{background:#fff;color:var(--carta)}
-  &[data-acctmark][data-theme="light"][data-mvs="solid"] .mv .ico .acc.cash{color:var(--cash)}
+  &[data-acctmark][data-theme="light"][data-mvs="solid"] .mv .acc{background:#fff;color:var(--carta)}
+  &[data-acctmark][data-theme="light"][data-mvs="solid"] .mv .acc.cash{color:var(--cash)}
+  &[data-acctmark][data-theme="dark"][data-mvs="solid"] .mv .acc:not(.p-ico){box-shadow:0 0 0 1.5px rgba(255,255,255,.25)}
 }
 
+/* ---------- stile Impeccable (v99, Impostazioni > Aspetto > Stile; html[data-stile="impeccable"]) ----------
+   Dalla proposta "colorize" della skill impeccable: i saldi Carta e Contanti diventano la legenda (stessa tinta e stesso
+   segno delle righe), il giorno mostra il totale per conto, i giroconti stanno su una riga, etichette normali e leggibili. */
+:root[data-ui="nitido"][data-foglio][data-stile="impeccable"]{
+  & .dayh{font:500 13px/1.2 var(--f);letter-spacing:0;text-transform:none;color:var(--muted);display:flex;align-items:baseline;gap:10px}
+  & .dayh>span:first-child{flex:1}
+  & .dayh:has(.dacc)>.num{display:none}
+  & .dacc{display:flex;gap:10px}
+  & .dacc .num{font:500 12.5px var(--f);letter-spacing:0}
+  & .c-carta{color:var(--carta)!important}& .c-cash{color:var(--cash)!important}
+  & .dbox span{font:500 13px/1 var(--f);letter-spacing:0;text-transform:none}
+  & .bxs{gap:8px;background:none;border:0;border-radius:0}
+  & .bx,& .bx.carta,& .bx.contanti{border-radius:var(--r2)}
+  & .bx.carta{background:linear-gradient(90deg,color-mix(in srgb,var(--carta) 34%,var(--s1)),color-mix(in srgb,var(--carta) 19%,var(--s1)) 75%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--carta) 40%,transparent)}
+  & .bx.contanti{background:linear-gradient(90deg,color-mix(in srgb,var(--cash) 30%,var(--s1)),color-mix(in srgb,var(--cash) 17%,var(--s1)) 75%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cash) 38%,transparent)}
+  & .bx-t{font:500 13px/1 var(--f);letter-spacing:0;text-transform:none;color:var(--text);gap:8px}
+  & .bx-t::before{display:none}
+  & .bx-t svg{display:block;flex:none;width:20px;height:20px;padding:3px;border-radius:7px;background:var(--ac);color:#fff}
+  & .bxs+.duo{border-radius:var(--r3);margin-top:8px}
+  & .mv.pairrow{background:var(--s1);box-shadow:inset 0 0 0 1px var(--line)}
+  & .mv.pairrow .ico{background:var(--s2);color:var(--muted)}
+  & .mv.pairrow .flow{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+  & .mv.pairrow .flow .fk{width:16px;height:16px;border-radius:5px}
+  & .mv.pairrow .flow .fk svg{width:11px;height:11px}
+  & .mv.pairrow .arr{color:var(--faint)}
+  & .mv.pairrow .amt.mut{color:var(--muted)}
+}
+:root[data-ui="nitido"][data-foglio][data-stile="impeccable"][data-theme="dark"] .bx-t svg{color:var(--bg)}
+:root[data-ui="nitido"][data-foglio][data-stile="impeccable"][data-theme="light"]{
+  & .bx.carta{background:linear-gradient(90deg,color-mix(in srgb,var(--carta) 22%,var(--s1)),color-mix(in srgb,var(--carta) 10%,var(--s1)) 75%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--carta) 34%,transparent)}
+  & .bx.contanti{background:linear-gradient(90deg,color-mix(in srgb,var(--cash) 22%,var(--s1)),color-mix(in srgb,var(--cash) 10%,var(--s1)) 75%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cash) 34%,transparent)}
+}
+
+/* ---------- animazioni (v99, Impostazioni > Aspetto > Animazioni; html[data-anim]) ----------
+   Dalle skill di Emil Kowalski: curve che partono veloci, quasi tutto sotto i 300 ms, pressione su cio' che si tocca.
+   La parte in JS (filtro, righe nuove, cifre dei saldi, chiusura dei fogli) e' in main.js (filterTo, animateNewRows, rollBalances, openSheet). */
+:root[data-ui="nitido"][data-foglio][data-anim]{
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  & .mv{transition:transform 160ms var(--ease-out),background-color .15s}
+  & button.mv:active{transform:scale(.97)}
+  & .dbox,& .fbtn,& .plus,& #tabs button{transition:transform 160ms var(--ease-out),background-color .15s}
+  & .dbox:active,& .fbtn:active{transform:scale(.97)}
+  /* fogli: salgono con la curva dei fogli di iOS */
+  & #sheetRoot .sheet{animation:up .42s cubic-bezier(.32,.72,0,1)}
+  & #sheetRoot .back{animation:fade .3s ease}
+  /* filtro Tutti/Carta/Contanti: un indicatore che scorre e prende il colore del conto */
+  & .acctseg{position:relative}
+  & .acctseg::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 10px)/3);border-radius:99px;background:var(--segc,var(--accent));
+    transform:translateX(calc(var(--i,0) * (100% + 2px)));transition:transform 260ms var(--ease-out),background-color 260ms var(--ease-out)}
+  & .acctseg:has(>:nth-child(2).on){--segc:var(--carta)}
+  & .acctseg:has(>:nth-child(3).on){--segc:var(--cash)}
+  & .acctseg button{position:relative;z-index:1}
+  & .acctseg button.on{background:none!important}
+  /* scheda di inserimento: passando da Carta a Contanti i colori sfumano invece di scattare */
+  & #sheetRoot .sheet[data-acct] .seg button,& #sheetRoot .sheet[data-acct] .fbtn.save{transition:background-color 220ms var(--ease-out),color 220ms var(--ease-out),transform 160ms var(--ease-out)}
+  /* cifre dei saldi che cambiano */
+  & .roll{display:inline-flex;overflow:hidden;vertical-align:bottom}
+  & .roll .d{display:inline-block;position:relative}
+  & .roll .d i{display:block;font-style:normal}
+  & .roll .d.go .o{animation:rollOut 320ms var(--ease-out) var(--dl) both}
+  & .roll .d.go .n{position:absolute;left:0;top:0;animation:rollIn 320ms var(--ease-out) var(--dl) both}
+}
+@keyframes rollOut{to{transform:translateY(-100%);opacity:0}}
+@keyframes rollIn{from{transform:translateY(100%);opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  :root[data-anim] .acctseg::before{transition:none}
+  :root[data-anim] button.mv:active{transform:none}
+}

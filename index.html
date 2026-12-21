@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
-<script>/* stile e tema prima del primo disegno (come setUiAttrs/setThemeAttr in main.js) */try{var r=document.documentElement,t=localStorage.getItem("tema");r.dataset.ui="nitido";r.dataset.foglio="1";if(t!=="light"&&t!=="auto")t="dark";if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";r.dataset.theme=t;document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=t==="light"?"#F4F5F8":"#0B0C10"})}catch(e){}</script>
+<script>/* stile e tema prima del primo disegno (come setUiAttrs/setThemeAttr in main.js) */try{var r=document.documentElement,t=localStorage.getItem("tema");r.dataset.ui="nitido";r.dataset.foglio="1";if(localStorage.getItem("stile")==="impeccable")r.dataset.stile="impeccable";if(localStorage.getItem("anim")!=="0")r.dataset.anim="1";if(t!=="light"&&t!=="auto")t="dark";if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";r.dataset.theme=t;document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=t==="light"?"#F4F5F8":"#0B0C10"})}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="nitido.css">
 <link rel="stylesheet" href="foglio.css">
