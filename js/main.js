@@ -2205,7 +2205,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
     await S.load();
     if (S.state.periods.length) { C.ensurePeriodFor(C.today()); await migrateCats(); await migrateGroups(); await pruneGroups(); }
     if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
-  } catch (err) { $('#view').innerHTML = `<div class="card"><b>Impossibile aprire l’archivio dati.</b><p class="muted">${esc(err.message)}<br>Se usi la navigazione privata, apri l’app normalmente.</p></div>`; return; }
+  } catch (err) { $('#view').innerHTML = `<div class="card"><b>Impossibile aprire l’archivio dati.</b><p class="muted">${esc(err.message)}<br>Se usi la navigazione privata, apri l’app normalmente.</p></div>`; window.splashDone?.(); return; }
   applyColors();
   S.onChange(() => { Sync.schedule(); C.chainStarts(); });
   C.chainStarts();
@@ -2216,6 +2216,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
   Sync.resumeIfDirty();
   window.addEventListener('online', () => { pullRemote().then(runRecurring); Sync.resumeIfDirty(); });
   render();
+  requestAnimationFrame(() => window.splashDone?.());   // schermata di presentazione (index.html) via dopo il primo disegno
   pullRemote().then(runRecurring);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { pullRemote().then(runRecurring); Sync.resumeIfDirty(); } if (!document.hidden && S.state.periods.length) { C.ensurePeriodFor(C.today()); if (ui.tab !== 'mese' || !$('#q') || document.activeElement !== $('#q')) renderTabs(); } });
