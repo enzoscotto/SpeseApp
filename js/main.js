@@ -346,6 +346,7 @@ function wheelTo(pos, shift = 0, anim = false) {
   });
 }
 
+const ACC_IC = { carta: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS['credit-card']}"/></svg>`, cash: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.cash}"/></svg>` };
 function rowHtml(t, showAcct, showPeriod, sub, plain, extra) {
   const debt = S.state.debts.find(d => d.txId === t.id);
   const un = t.unpaid ? `<span class="tag red">Da incassare${t.expected ? ' ' + moneyRaw(Math.max(0, t.expected - t.amount)) : ''}</span>` : '';
@@ -356,7 +357,7 @@ function rowHtml(t, showAcct, showPeriod, sub, plain, extra) {
     debt ? `<span class="tag dbt">${esc(debt.person)}</span>` : '', un, showPeriod ? `<span class="muted">${esc(fmtShort(t.date))}</span>` : '', extra || ''].join('');
   const title = esc(t.cat === 'Riconversione' && t.pair ? display(t) : (t.desc || t.category || '—'));
   const selOn = !plain && ui.sel?.has(t.id), lock = !plain && ui.sel && lockedIds.has(t.id), chk = !plain && ui.sel ? `<span class="chk ${selOn ? 'on' : ''} ${lock ? 'lk' : ''}"></span>` : '';
-  return `<button class="mv ${selOn ? 'selected' : ''} ${lock ? 'lock' : ''} ${cc ? 'cc' : ''} ${t.unpaid ? 'unp' : ''} ${sub ? 'sub' : ''} ${t.account === 'carta' ? 'ac-carta' : 'ac-cash'}" ${cc ? `style="--cc:${cc}"` : ''} data-act="editTx" data-id="${t.id}">${chk}<div class="ico">${ico}</div><div class="main"><div class="mvt">${title}</div><div class="chips2">${chips}</div></div>
+  return `<button class="mv ${selOn ? 'selected' : ''} ${lock ? 'lock' : ''} ${cc ? 'cc' : ''} ${t.unpaid ? 'unp' : ''} ${sub ? 'sub' : ''} ${t.account === 'carta' ? 'ac-carta' : 'ac-cash'}" ${cc ? `style="--cc:${cc}"` : ''} data-act="editTx" data-id="${t.id}">${chk}<div class="ico">${ico}<i class="acc ${t.account === 'carta' ? 'carta' : 'cash'}" aria-label="${t.account === 'carta' ? 'Carta' : 'Contanti'}">${ACC_IC[t.account === 'carta' ? 'carta' : 'cash']}</i></div><div class="main"><div class="mvt">${title}</div><div class="chips2">${chips}</div></div>
     <div class="amtc"><div class="amt num ${t.kind === 'in' ? 'pos' : 'neg'}">${t.kind === 'in' ? '+' : '−'}${moneyRaw(t.amount)}</div></div></button>`;
 }
 // ---------- gruppi di movimenti ----------
@@ -364,8 +365,22 @@ function rowHtml(t, showAcct, showPeriod, sub, plain, extra) {
 const groupsOn = () => { try { return localStorage.getItem('groups') !== '0'; } catch { return true; } };
 const setGroupsOn = v => { try { localStorage.setItem('groups', v ? '1' : '0'); } catch { /* ignore */ } };
 const groupsClosed = () => { try { return localStorage.getItem('gclosed') === '1'; } catch { return false; } };
-const acctChipOn = () => { try { return localStorage.getItem('acctchip') !== '0'; } catch { return true; } };      // chip "Carta" / "Contanti" nei movimenti
-const applyAcctChip = () => { if (acctChipOn()) delete document.documentElement.dataset.noacct; else document.documentElement.dataset.noacct = '1'; };
+// come si vede il conto su ogni movimento (Impostazioni > Aspetto > Conto sul movimento), chiave 'acctmark':
+// icon = segno carta/banconota sull'icona della categoria (predefinito dalla v98), chip = scritta Carta/Contanti, both = tutti e due, none = solo il colore.
+// Su <html>: data-acctmark (il segno) e data-noacct (nasconde la scritta). Sostituisce il vecchio interruttore 'acctchip'.
+const ACCTMARK = { icon: ['Segno sull’icona', 'Una piccola carta blu o una banconota verde sull’icona della categoria'], chip: ['Scritta', 'Carta o Contanti scritto sotto il titolo'], both: ['Segno e scritta', 'Tutti e due'], none: ['Solo il colore', 'Nessun segno: il conto si vede dal colore della riga'] };
+const acctMark = () => { try { const v = localStorage.getItem('acctmark'); return ACCTMARK[v] ? v : 'icon'; } catch { return 'icon'; } };
+const applyAcctChip = () => {
+  const r = document.documentElement, m = acctMark();
+  if (m === 'chip' || m === 'both') delete r.dataset.noacct; else r.dataset.noacct = '1';
+  if (m === 'icon' || m === 'both') r.dataset.acctmark = '1'; else delete r.dataset.acctmark;
+};
+function acctSheet() {
+  const cur = acctMark();
+  openSheet('Conto sul movimento', `<div class="list">${Object.entries(ACCTMARK).map(([k, [n, d]]) => `<button class="row" data-m="${k}"><div class="main"><div class="ttl">${n}${cur === k ? ' ✓' : ''}</div><div class="sm">${d}</div></div></button>`).join('')}</div>`, {
+    onMount: (w, close) => w.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { try { localStorage.setItem('acctmark', b.dataset.m); } catch { /* ignore */ } applyAcctChip(); close(); render(); })
+  });
+}
 const setGroupsClosed = v => { try { localStorage.setItem('gclosed', v ? '1' : '0'); } catch { /* ignore */ } };
 const groups = () => S.state.meta.groups || {};
 const gName = gid => groups()[gid]?.name || 'Gruppo';
@@ -1494,11 +1509,11 @@ function viewAltro() {
   ${sec('Aspetto',
     row('themeSheet', 'theme-light-dark', '#7C7BFF', 'Tema', { auto: 'Automatico (come l’iPhone)', light: 'Chiaro', dark: 'Scuro' }[themePref()]) +
     row('colorSheet', 'palette-swatch', '#FF9F4A', 'Colori', 'Carta, Contanti, entrate, uscite') +
-    row('mvStyleSheet', 'view-list', '#4DB8E8', 'Colori dei movimenti', MVS[mvStyle()]))}
+    row('mvStyleSheet', 'view-list', '#4DB8E8', 'Colori dei movimenti', MVS[mvStyle()]) +
+    row('acctSheet', 'credit-card', '#4DB8E8', 'Conto sul movimento', ACCTMARK[acctMark()][0]))}
   ${sec('Movimenti',
     sw('groups', groupsOn(), 'folder-multiple', '#F5B84B', 'Raggruppa movimenti', 'Gruppi con nome e totale') +
     sw('gclosed', groupsClosed(), 'unfold-less-horizontal', '#F5B84B', 'Gruppi chiusi', 'Si aprono con la freccia') +
-    sw('acctchip', acctChipOn(), 'tag-multiple', '#4DB8E8', 'Chip Carta e Contanti', 'Su ogni movimento') +
     (isFoglio() ? sw('keypad', keypadOn(), 'dialpad', '#9B8CFF', 'Tastierino sempre visibile', keypadOn() ? 'Nell’inserimento l’importo si scrive col tastierino dell’app' : 'L’importo si scrive con la tastiera dell’iPhone') : '') +
     row('lpSheet', ICONS['gesture-tap-hold'] ? 'gesture-tap-hold' : 'view-list', '#4DB8E8', 'Tieni premuto per selezionare', (LP_OPTS.find(o => o[0] === lpMs()) || LP_OPTS[2]).slice(1).join(' · ')) +
     (isFoglio() ? row('insModeSheet', 'view-list', '#9B8CFF', 'Scelte nell’inserimento', insMode() === 'dots' ? 'Pallini a destra del riquadro' : 'Chip sotto il riquadro') : ''))}
@@ -1791,7 +1806,7 @@ const mvDefault = () => 'rail';
 function mvStyle() { try { const v = localStorage.getItem(mvKey()); return MVS[v] ? v : mvDefault(); } catch { return mvDefault(); } }
 function applyMvStyle(v) { document.documentElement.dataset.mvs = v; try { localStorage.setItem(mvKey(), v); } catch { /* ignore */ } }
 function mvStyleSheet() {
-  const cur = mvStyle(), d = { rail: 'Movimento neutro con una striscia blu (carta) o verde (contanti) a sinistra', soft: 'Tutta la barra con una tinta leggera del colore del conto', solid: 'Barra piena blu o verde, con l’importo in una chip bianca' };
+  const cur = mvStyle(), d = { rail: 'Movimento neutro con una striscia blu (carta) o verde (contanti) a sinistra', soft: 'Tutta la barra con una tinta leggera del colore del conto', solid: 'Barra piena blu o verde con il testo bianco' };
   openSheet('Colori dei movimenti', `<div class="list">${Object.keys(MVS).map(k => `<button class="row" data-s="${k}"><div class="main"><div class="ttl">${MVS[k]}${cur === k ? ' ✓' : ''}</div><div class="sm">${d[k]}</div></div></button>`).join('')}</div>`, {
     onMount: (w, close) => w.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { applyMvStyle(b.dataset.s); close(); render(); })
   });
@@ -2165,7 +2180,7 @@ const actions = {
     ids.forEach(id => all ? ui.sel.delete(id) : ui.sel.add(id)); renderList(); renderSelBar();
   },
   selActions, lpSheet, insModeSheet, tripSheet: el => tripSheet(el.dataset.id), newTrip: () => tripSheet(null),
-  mvStyleSheet,
+  mvStyleSheet, acctSheet,
   toggleGroup: el => { if (ui.open.has(el.dataset.id)) ui.open.delete(el.dataset.id); else ui.open.add(el.dataset.id); renderList(); },
   newPerson, debtsSheet, person: el => { $('#sheetRoot').innerHTML = ''; openPerson(el.dataset.id); },
   statYear: el => { ui.statYear = el.dataset.id; render(); },
@@ -2182,7 +2197,7 @@ const actions = {
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && actions[el.dataset.act]) { e.preventDefault(); actions[el.dataset.act](el); } });
 document.addEventListener('change', e => { const el = e.target; if (el.matches && el.matches('[data-import]') && el.files[0]) { doImport(el.files[0], el.dataset.import); el.value = ''; } });
-document.addEventListener('change', e => { if (e.target.matches?.('[data-keypad]')) { try { localStorage.setItem('keypad', e.target.checked ? '1' : '0'); } catch { /* ignore */ } render(); } if (e.target.matches?.('[data-groups]')) setGroupsOn(e.target.checked); if (e.target.matches?.('[data-acctchip]')) { try { localStorage.setItem('acctchip', e.target.checked ? '1' : '0'); } catch { /* ignore */ } applyAcctChip(); } if (e.target.matches?.('[data-gclosed]')) { setGroupsClosed(e.target.checked); ui.open.clear(); } });
+document.addEventListener('change', e => { if (e.target.matches?.('[data-keypad]')) { try { localStorage.setItem('keypad', e.target.checked ? '1' : '0'); } catch { /* ignore */ } render(); } if (e.target.matches?.('[data-groups]')) setGroupsOn(e.target.checked); if (e.target.matches?.('[data-gclosed]')) { setGroupsClosed(e.target.checked); ui.open.clear(); } });
 document.addEventListener('change', e => { if (e.target.id === 'catf') { ui.catf = e.target.value; renderList(); } });
 document.addEventListener('input', e => { if (e.target.id === 'q') { ui.q = e.target.value; renderList(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'q') e.target.blur(); });

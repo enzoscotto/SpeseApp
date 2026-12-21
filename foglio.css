@@ -315,7 +315,8 @@
   & .mv.unp.ac-carta,& .mv.unp.ac-cash{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--red) 70%,transparent)}
   & button.mv.ac-carta:active,& button.mv.ac-cash:active{filter:brightness(1.12)}
   & .mv.ac-carta .mvt,& .mv.ac-cash .mvt{color:#fff;font-weight:500}
-  & .mv.ac-carta .ico,& .mv.ac-cash .ico{background:rgba(255,255,255,.14);color:#fff;box-shadow:none}
+  & .mv.ac-carta.cc .ico,& .mv.ac-cash.cc .ico{background:color-mix(in srgb,var(--cc) 30%,var(--bg));color:color-mix(in srgb,var(--cc) 75%,#fff);box-shadow:none}
+  & .mv.ac-carta:not(.cc) .ico,& .mv.ac-cash:not(.cc) .ico{background:rgba(255,255,255,.14);color:#fff;box-shadow:none}
   & .mv .amt,& .mv.gh .amt{background:none;padding:0;font-size:15.5px;color:#fff}
   & .mv .amt.pos,& .mv.gh .amt.pos{color:var(--in)}
   & .mv .amt.neg,& .mv.gh .amt.neg{color:var(--out,var(--red))}
@@ -326,12 +327,27 @@
   & .mv.ac-carta .tag.red,& .mv.ac-cash .tag.red{background:var(--red);color:#fff}
   & .mv.ac-carta .muted,& .mv.ac-cash .muted{color:rgba(255,255,255,.7)}
 }
+/* ---------- "Sfondo tenue" (v97): prima era il 15% del colore del conto e quasi non si vedeva.
+   Ora la tinta e' piu' piena a sinistra (dove l'occhio parte) e sfuma verso l'importo, con un bordo sottile
+   nel colore del conto: si riconosce Carta o Contanti a colpo d'occhio, testo e importi restano quelli normali. ---------- */
+:root[data-ui="nitido"][data-foglio][data-mvs="soft"]{
+  & .mv.ac-carta{background:linear-gradient(90deg,color-mix(in srgb,var(--carta) 36%,var(--s1)),color-mix(in srgb,var(--carta) 21%,var(--s1)) 70%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--carta) 40%,transparent)}
+  & .mv.ac-cash{background:linear-gradient(90deg,color-mix(in srgb,var(--cash) 32%,var(--s1)),color-mix(in srgb,var(--cash) 19%,var(--s1)) 70%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cash) 38%,transparent)}
+  & .mv.unp.ac-carta,& .mv.unp.ac-cash{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--red) 65%,transparent)}
+  & .mv.ac-carta .tag.cat,& .mv.ac-cash .tag.cat{background:color-mix(in srgb,var(--text) 9%,transparent)}
+}
+:root[data-ui="nitido"][data-foglio][data-theme="light"][data-mvs="soft"]{
+  & .mv.ac-carta{background:linear-gradient(90deg,color-mix(in srgb,var(--carta) 24%,var(--s1)),color-mix(in srgb,var(--carta) 12%,var(--s1)) 70%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--carta) 34%,transparent)}
+  & .mv.ac-cash{background:linear-gradient(90deg,color-mix(in srgb,var(--cash) 24%,var(--s1)),color-mix(in srgb,var(--cash) 12%,var(--s1)) 70%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cash) 34%,transparent)}
+  & .mv.unp.ac-carta,& .mv.unp.ac-cash{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--red) 65%,transparent)}
+}
 /* in chiaro: barra nel colore pieno del conto (la tinta scura su bianco diventerebbe pastello) e importo in una pillola
    bianca, cosi' il rosso delle uscite e il verde delle entrate restano leggibili */
 :root[data-ui="nitido"][data-foglio][data-theme="light"][data-mvs="solid"]{
   & .mv.ac-carta{background:var(--carta);box-shadow:none}
   & .mv.ac-cash{background:var(--cash);box-shadow:none}
   & .mv.ac-carta .amt,& .mv.ac-cash .amt{background:#fff;padding:3px 9px;border-radius:99px;font-size:14.5px}
+  & .mv.ac-carta.cc .ico,& .mv.ac-cash.cc .ico{background:#fff;color:var(--cc)}
 }
 
 /* ---------- inserimento compatto: su iPhone le tre chip si vedono senza scorrere (si scorre solo per rientro e debito) ---------- */
@@ -515,3 +531,30 @@
   & .fwrap .frow.amount{flex:0 0 auto}
   & .fdots{justify-content:space-between}
 }
+
+/* ---------- segno del conto sull'icona della categoria (v98, Impostazioni > Aspetto > Conto sul movimento) ----------
+   Una piccola carta blu o banconota verde nell'angolo in basso a destra dell'icona: il conto si legge dalla forma
+   oltre che dal colore. Il bordo attorno al segno ha il colore della riga sotto, cosi' sembra "ritagliato". */
+:root[data-ui="nitido"][data-foglio]{
+  & .mv .ico{position:relative}
+  & .mv .ico .acc{display:none}
+  &[data-acctmark] .mv .ico .acc{display:grid;place-items:center;position:absolute;right:-5px;bottom:-4px;width:19px;height:19px;border-radius:7px;color:#fff;
+    background:var(--carta);box-shadow:0 0 0 2.5px var(--ring,var(--s1))}
+  &[data-acctmark] .mv .ico .acc.cash{background:var(--cash)}
+  &[data-acctmark] .mv .ico .acc svg{width:12px;height:12px}
+  &[data-acctmark][data-theme="dark"] .mv .ico .acc{color:var(--bg)}
+  &[data-acctmark] .mv.sub .ico .acc{width:16px;height:16px;border-radius:6px;right:-4px;bottom:-3px}
+  &[data-acctmark] .mv.sub .ico .acc svg{width:10px;height:10px}
+  &[data-mvs="soft"] .mv.ac-carta{--ring:color-mix(in srgb,var(--carta) 36%,var(--s1))}
+  &[data-mvs="soft"] .mv.ac-cash{--ring:color-mix(in srgb,var(--cash) 32%,var(--s1))}
+  &[data-theme="light"][data-mvs="soft"] .mv.ac-carta{--ring:color-mix(in srgb,var(--carta) 24%,var(--s1))}
+  &[data-theme="light"][data-mvs="soft"] .mv.ac-cash{--ring:color-mix(in srgb,var(--cash) 24%,var(--s1))}
+  &[data-mvs="solid"] .mv.ac-carta{--ring:color-mix(in srgb,var(--carta) 34%,var(--s1))}
+  &[data-mvs="solid"] .mv.ac-cash{--ring:color-mix(in srgb,var(--cash) 26%,var(--s1))}
+  /* barra piena chiara: la riga e' gia' blu o verde, il segno diventa bianco col disegno colorato */
+  &[data-theme="light"][data-mvs="solid"] .mv.ac-carta{--ring:var(--carta)}
+  &[data-theme="light"][data-mvs="solid"] .mv.ac-cash{--ring:var(--cash)}
+  &[data-acctmark][data-theme="light"][data-mvs="solid"] .mv .ico .acc{background:#fff;color:var(--carta)}
+  &[data-acctmark][data-theme="light"][data-mvs="solid"] .mv .ico .acc.cash{color:var(--cash)}
+}
+
