@@ -595,6 +595,87 @@
   & .bx.contanti{background:linear-gradient(90deg,color-mix(in srgb,var(--cash) 22%,var(--s1)),color-mix(in srgb,var(--cash) 10%,var(--s1)) 75%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cash) 34%,transparent)}
 }
 
+/* ---------- segno del conto negli angoli della riga (v100: tl, tr, bl, br) ----------
+   A cavallo dell'angolo, come un bollino: il bordo ha il colore della pagina, cosi' si stacca dalla riga. */
+:root[data-ui="nitido"][data-foglio][data-acctmark]{
+  & .mv>.acc:is(.p-tl,.p-tr,.p-bl,.p-br){position:absolute;z-index:2;width:18px;height:18px;border-radius:6px;box-shadow:0 0 0 2.5px var(--bg)}
+  & .mv>.acc.p-tl{top:-5px;left:-5px}& .mv>.acc.p-tr{top:-5px;right:-5px}
+  & .mv>.acc.p-bl{bottom:-5px;left:-5px}& .mv>.acc.p-br{bottom:-5px;right:-5px}
+  & .mvs:has(.mv>.acc:is(.p-tl,.p-tr,.p-bl,.p-br)){gap:9px}
+}
+
+/* ---------- stile Hallmark = tema "Hum" della skill hallmark (v100; Impostazioni > Aspetto > Stile; html[data-stile="hallmark"]) ----------
+   Carta ritagliata a mano, allegra senza essere infantile: chiaro = crema con giallo pera, scuro = blu notte con lo stesso giallo.
+   Schede in cartoncino con l'ombra, tasti gialli che si "premono" (ombra sotto), carattere tondo di sistema (SF Pro Rounded su iPhone).
+   Regole hallmark: etichette in minuscolo normale (niente maiuscoletto spaziato), niente pallini decorativi, il giallo solo per
+   azioni e selezioni (--yel per i riempimenti; in chiaro --accent e' un ocra scuro, perche' serve anche come colore del testo). E' solo una pelle: struttura e scelte dei movimenti restano le stesse. */
+:root[data-ui="nitido"][data-foglio][data-stile="hallmark"]{
+  color-scheme:dark;
+  --f:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  --bg:oklch(20% .014 255);--s1:oklch(25% .017 255);--s2:oklch(29.5% .019 255);--s3:oklch(34% .02 255);--line:oklch(96% .012 95/.09);
+  --card:var(--s1);--chip:var(--s2);
+  --text:oklch(96% .012 95);--muted:oklch(76% .014 95);--faint:oklch(60% .014 95);--sep:oklch(96% .012 95/.08);
+  --carta:oklch(74% .12 250);--cash:oklch(81% .13 155);--in:oklch(81% .15 152);--green:var(--in);--in-strong:var(--in);--red:oklch(70% .18 22);--warn:oklch(82% .14 75);
+  --yel:oklch(87% .175 96);--accent:var(--yel);--pl:var(--yel);--pl-l:var(--yel);--pl-d:oklch(72% .16 92);--pl-ink:oklch(20% .014 255);
+  --press:oklch(66% .15 90);--tile-c:oklch(33% .055 245);--tile-k:oklch(34% .055 155);
+  --sh:0 1px 0 oklch(100% 0 0/.05) inset,0 12px 26px -14px rgba(0,0,0,.65);
+  --r1:14px;--r2:20px;--r3:24px;
+}
+:root[data-ui="nitido"][data-foglio][data-stile="hallmark"][data-theme="light"]{
+  color-scheme:light;
+  --bg:oklch(97% .012 95);--s1:oklch(99% .007 95);--s2:oklch(94.5% .018 95);--s3:oklch(91% .022 95);--line:oklch(20% .014 255/.08);
+  --text:oklch(20% .014 255);--muted:oklch(45% .014 255);--faint:oklch(60% .014 255);--sep:oklch(20% .014 255/.07);
+  --carta:oklch(50% .17 250);--cash:oklch(52% .13 155);--in:oklch(48% .12 155);--red:oklch(57% .2 22);--warn:oklch(62% .15 70);
+  --accent:oklch(48% .11 80);--press:oklch(72% .16 92);--tile-c:oklch(89% .035 236);--tile-k:oklch(92% .06 152);
+  --sh:0 1px 2px oklch(20% .014 255/.06),0 12px 28px -14px oklch(20% .014 255/.22);
+}
+:root[data-ui="nitido"][data-foglio][data-stile="hallmark"]{
+  & body{letter-spacing:0}
+  /* etichette normali */
+  & .bx-t,& .dbox span,& .dayh{font:500 13px/1.2 var(--f);letter-spacing:0;text-transform:none;color:var(--muted)}
+  & .dayh .num{font:500 13px var(--f);color:var(--faint)}
+  & .bx .bx-t{color:var(--text)}
+  & .bx-t::before{display:none}
+  & .bx-t svg{display:block;width:18px;height:18px;opacity:.8}
+  /* saldi: quattro schede di cartoncino, Carta azzurra e Contanti menta */
+  & .bxs{gap:10px;background:none;border:0;border-radius:0;margin-bottom:10px}
+  & .bx,& .bx.carta,& .bx.contanti{border-radius:18px;box-shadow:var(--sh)!important;padding:14px 16px}
+  & .bx.carta{background:var(--tile-c)}& .bx.contanti{background:var(--tile-k)}
+  & .bx-v{font-weight:600;letter-spacing:-.03em}
+  & .duo,& .bxs+.duo{gap:10px;background:none;border:0;border-radius:0}
+  & .dbox,& .dbox.spent,& .dbox.saved,& .dbox.saved.bad{background:var(--s1);border-radius:18px;box-shadow:var(--sh)!important;padding:13px 16px}
+  & .dbox b{font-weight:600;letter-spacing:-.02em}
+  /* controlli: tasti gialli che si premono */
+  & .seg{background:var(--s3);box-shadow:none}
+  & .seg button.on,& #sheetRoot .seg button.on{background:var(--yel);color:var(--pl-ink);box-shadow:0 2px 0 var(--press);font-weight:600}
+  & .btn{font-weight:600;box-shadow:0 3px 0 var(--press)}
+  & .btn.sec,& .btn.red{box-shadow:inset 0 0 0 1px var(--line)}
+  & #tabs .plus,& .amx,& #selFab{background:var(--yel);color:var(--pl-ink);box-shadow:0 4px 0 var(--press),0 14px 24px -12px rgba(0,0,0,.4)}
+  & .iconbtn.on{background:var(--yel);color:var(--pl-ink)}
+  & .tabpill{background:var(--s1);border:0;box-shadow:var(--sh),inset 0 0 0 1px var(--line)}
+  & .tabpill button.on{color:var(--text)}
+  & .tabpill button.on svg{background:var(--yel);color:var(--pl-ink)}
+  & .sheet .head button{color:var(--text);font-weight:600}
+  /* movimenti: schede di cartoncino, icona a riquadro tondo */
+  & .mv{border-radius:20px;box-shadow:var(--sh);background:var(--s1)}
+  &[data-mvs="rail"] .mv.ac-carta{box-shadow:inset 4px 0 0 var(--carta),var(--sh)}
+  &[data-mvs="rail"] .mv.ac-cash{box-shadow:inset 4px 0 0 var(--cash),var(--sh)}
+  & .mv .ico{border-radius:13px}
+  & .mv .tag.cat{background:var(--s3);color:var(--text)}
+  & .mv .mvt{font-weight:600}
+  & .mv .amt{font-weight:600}
+  & .mv.gh .ico{background:var(--yel);color:var(--pl-ink)}
+  & .switch input:checked+i{background:var(--yel)}
+  & .acctseg{--segc:var(--yel)}
+  /* niente maiuscoletto anche nelle altre etichette */
+  & .mstrip .mside,& .sechead,& .card.acc .t,& .card.hero .t,& .nowc .t,& .setstats span{letter-spacing:0;text-transform:none;font-size:12.5px}
+  & .chip3 .cl{letter-spacing:0;text-transform:none;font-size:11.5px}
+}
+:root[data-ui="nitido"][data-foglio][data-stile="hallmark"][data-theme="light"]{
+  & .mv .tag.cat{background:var(--s2)}
+  & .activef{color:var(--pl-ink)}
+}
+
 /* ---------- animazioni (v99, Impostazioni > Aspetto > Animazioni; html[data-anim]) ----------
    Dalle skill di Emil Kowalski: curve che partono veloci, quasi tutto sotto i 300 ms, pressione su cio' che si tocca.
    La parte in JS (filtro, righe nuove, cifre dei saldi, chiusura dei fogli) e' in main.js (filterTo, animateNewRows, rollBalances, openSheet). */

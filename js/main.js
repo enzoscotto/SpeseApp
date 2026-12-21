@@ -366,8 +366,9 @@ function rowHtml(t, showAcct, showPeriod, sub, plain, extra) {
   const title = esc(t.cat === 'Riconversione' && t.pair ? display(t) : (t.desc || t.category || '—'));
   const pos = acctPos(), acct = t.account === 'carta' ? 'carta' : 'cash';
   const acc = `<i class="acc p-${pos} ${acct}" aria-label="${acct === 'carta' ? 'Carta' : 'Contanti'}">${ACC_IC[acct]}</i>`;
+  const corner = ['tl', 'tr', 'bl', 'br'].includes(pos) ? acc : '';
   const selOn = !plain && ui.sel?.has(t.id), lock = !plain && ui.sel && lockedIds.has(t.id), chk = !plain && ui.sel ? `<span class="chk ${selOn ? 'on' : ''} ${lock ? 'lk' : ''}"></span>` : '';
-  return `<button class="mv ${selOn ? 'selected' : ''} ${lock ? 'lock' : ''} ${cc ? 'cc' : ''} ${t.unpaid ? 'unp' : ''} ${sub ? 'sub' : ''} ${t.account === 'carta' ? 'ac-carta' : 'ac-cash'}" ${cc ? `style="--cc:${cc}"` : ''} data-act="editTx" data-id="${t.id}">${chk}<div class="ico">${ico}${pos === 'ico' ? acc : ''}</div><div class="main"><div class="mvt">${pos === 'title' ? acc : ''}${title}</div><div class="chips2">${pos === 'tags' ? acc : ''}${chips}</div></div>
+  return `<button class="mv ${selOn ? 'selected' : ''} ${lock ? 'lock' : ''} ${cc ? 'cc' : ''} ${t.unpaid ? 'unp' : ''} ${sub ? 'sub' : ''} ${t.account === 'carta' ? 'ac-carta' : 'ac-cash'}" ${cc ? `style="--cc:${cc}"` : ''} data-act="editTx" data-id="${t.id}">${corner}${chk}<div class="ico">${ico}${pos === 'ico' ? acc : ''}</div><div class="main"><div class="mvt">${pos === 'title' ? acc : ''}${title}</div><div class="chips2">${pos === 'tags' ? acc : ''}${chips}</div></div>
     <div class="amtc">${pos === 'amt' ? acc : ''}<div class="amt num ${t.kind === 'in' ? 'pos' : 'neg'}">${t.kind === 'in' ? '+' : '−'}${moneyRaw(t.amount)}</div></div></button>`;
 }
 // Stile Impeccable: un prelievo o un versamento (due movimenti legati da `pair`) si vede come una riga sola, conto di partenza -> conto d'arrivo.
@@ -392,7 +393,8 @@ const groupsClosed = () => { try { return localStorage.getItem('gclosed') === '1
 const ACCTMARK = { icon: ['Segno sull’icona', 'Una piccola carta blu o una banconota verde sull’icona della categoria'], chip: ['Scritta', 'Carta o Contanti scritto sotto il titolo'], both: ['Segno e scritta', 'Tutti e due'], none: ['Solo il colore', 'Nessun segno: il conto si vede dal colore della riga'] };
 const acctMark = () => { try { const v = localStorage.getItem('acctmark'); return ACCTMARK[v] ? v : 'icon'; } catch { return 'icon'; } };
 // dove sta il segno sulla riga (chiave 'acctpos'): ico = angolo dell'icona della categoria, title = prima del titolo, tags = nella riga sotto il titolo, amt = accanto all'importo
-const ACCTPOS = { ico: ['Sull’icona della categoria', 'Nell’angolo in basso a destra'], title: ['Prima del titolo', 'All’inizio del nome del movimento'], tags: ['Sotto il titolo', 'Primo della riga con le categorie'], amt: ['Accanto all’importo', 'A sinistra della cifra'] };
+const ACCTPOS = { ico: ['Sull’icona della categoria', 'Nell’angolo in basso a destra'], title: ['Prima del titolo', 'All’inizio del nome del movimento'], tags: ['Sotto il titolo', 'Primo della riga con le categorie'], amt: ['Accanto all’importo', 'A sinistra della cifra'],
+  tl: ['Angolo in alto a sinistra', 'A cavallo dell’angolo della riga'], tr: ['Angolo in alto a destra', 'A cavallo dell’angolo della riga'], bl: ['Angolo in basso a sinistra', 'A cavallo dell’angolo della riga'], br: ['Angolo in basso a destra', 'A cavallo dell’angolo della riga'] };
 const acctPos = () => { try { const v = localStorage.getItem('acctpos'); return ACCTPOS[v] ? v : 'ico'; } catch { return 'ico'; } };
 const applyAcctChip = () => {
   const r = document.documentElement, m = acctMark();
@@ -1890,8 +1892,10 @@ function openGroupSheet(gid) {
 function uiPref() { return 'foglio'; }
 // Stile (Impostazioni > Aspetto > Stile): Classico = Scuro Moderno com'era; Impeccable = rifinito con la skill impeccable
 // (saldi Carta/Contanti come legenda col loro segno, totale del giorno per conto, giroconti su una riga, etichette normali). html[data-stile="impeccable"].
-const STILI = { classico: ['Classico', 'Lo Scuro Moderno di sempre'], impeccable: ['Impeccable', 'Saldi di Carta e Contanti col loro segno, totale del giorno per conto, prelievi e versamenti su una riga sola, etichette normali al posto del maiuscoletto'] };
-function stilePref() { try { return localStorage.getItem('stile') === 'impeccable' ? 'impeccable' : 'classico'; } catch { return 'classico'; } }
+const STILI = { classico: ['Classico', 'Lo Scuro Moderno di sempre'], hallmark: ['Hallmark', 'Tema “Hum”: carta ritagliata a mano, crema e giallo pera (in scuro blu notte e giallo), schede in cartoncino che si premono, carattere tondo'], impeccable: ['Impeccable', 'Saldi di Carta e Contanti col loro segno, totale del giorno per conto, prelievi e versamenti su una riga sola, etichette normali al posto del maiuscoletto'] };
+function stilePref() { try { const v = localStorage.getItem('stile'); return STILI[v] ? v : 'classico'; } catch { return 'classico'; } }
+// Hallmark (v100) = il tema "Hum" della skill hallmark, in chiaro e in scuro: solo una pelle (blocco [data-stile="hallmark"] in fondo a foglio.css).
+const isHall = () => stilePref() === 'hallmark';
 const isImp = () => stilePref() === 'impeccable';
 // Animazioni nuove (skill di Emil Kowalski), accese di base: html[data-anim]. Con "Riduci movimento" dell'iPhone restano spente.
 function animPref() { try { return localStorage.getItem('anim') !== '0'; } catch { return true; } }
@@ -1899,18 +1903,19 @@ const animOn = () => animPref() && !reduceMotion();
 const EASE = 'cubic-bezier(.23,1,.32,1)';
 function setUiAttrs() {
   const r = document.documentElement; r.dataset.ui = 'nitido'; r.dataset.foglio = '1'; delete r.dataset.glass;
-  if (isImp()) r.dataset.stile = 'impeccable'; else delete r.dataset.stile;
+  if (stilePref() !== 'classico') r.dataset.stile = stilePref(); else delete r.dataset.stile;
   if (animPref()) r.dataset.anim = '1'; else delete r.dataset.anim;
 }
 function stileSheet() {
   const cur = stilePref();
   openSheet('Stile', `<div class="list">${Object.entries(STILI).map(([k, [n, d]]) => `<button class="row" data-s="${k}"><div class="main"><div class="ttl">${n}${cur === k ? ' ✓' : ''}</div><div class="sm">${d}</div></div></button>`).join('')}</div>`, {
-    onMount: (w, close) => w.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { try { localStorage.setItem('stile', b.dataset.s); } catch { /* ignore */ } setUiAttrs(); close(); render(); })
+    onMount: (w, close) => w.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { try { localStorage.setItem('stile', b.dataset.s); } catch { /* ignore */ } setUiAttrs(); applyThemeColor(); close(); render(); })
   });
 }
 const isFoglio = () => true;
 function applyThemeColor() {      // colore della barra di stato, come lo sfondo del tema
-  const c = document.documentElement.dataset.theme === 'light' ? '#F4F5F8' : '#0B0C10';
+  const light = document.documentElement.dataset.theme === 'light';
+  const c = isHall() ? (light ? '#FAF6EA' : '#151922') : light ? '#F4F5F8' : '#0B0C10';
   document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = c; });
 }
 
