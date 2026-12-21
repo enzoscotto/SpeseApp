@@ -1,7 +1,9 @@
 /* ===================================================================
-   Stile "Scuro Moderno" (Impostazioni > Aspetto > Stile grafico), nato con la skill taste-skill.
+   Stile "Scuro Moderno", nato con la skill taste-skill: dalla v96 l'unico stile dell'app, in scuro o in chiaro
+   (Impostazioni > Aspetto > Tema; data-theme su <html> e' sempre "dark" o "light").
    Nel codice si chiama ancora "foglio" (data-foglio, isFoglio(), foglio.css).
-   - sempre scuro: nero bluastro, superfici a tre livelli, bordi sottili al posto delle ombre
+   - scuro: nero bluastro, superfici a tre livelli, bordi sottili al posto delle ombre
+   - chiaro: stessa struttura su grigio freddo chiarissimo con superfici bianche; colori un po' piu' scuri per il contrasto
    - un solo accento (viola) per tasti, selezioni e voci attive; il colore per il resto solo dove significa
      qualcosa (Carta blu, Contanti verde, entrate verdi); uscite rosso acceso (#FF5252), entrate verde acceso (#22E07A)
    - un solo carattere (Geist), cifre allineate, etichette in maiuscoletto spaziato, numeri grandi e leggeri
@@ -10,7 +12,7 @@
    mesi in fila, tastierino, tre chip nell'inserimento, statistiche a blocchi) la disegna main.js solo con questo stile.
    =================================================================== */
 
-/* sempre scuro, qualunque sia il tema scelto */
+/* scuro (predefinito) */
 :root[data-ui="nitido"][data-foglio],:root[data-ui="nitido"][data-foglio][data-theme]{
   color-scheme:dark;
   --f:"Geist",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
@@ -20,6 +22,18 @@
   --carta:#7AA2FF;--cash:#4ED6A2;--in:#22E07A;--green:#22E07A;--in-strong:#22E07A;--red:#FF5252;--warn:#F5BE5A;
   --accent:#9B8CFF;--pl:#9B8CFF;--pl-l:#9B8CFF;--pl-d:#9B8CFF;--pl-ink:#0B0C10;
   --r1:12px;--r2:16px;--r3:22px;
+}
+
+/* chiaro: stessi ruoli, valori per il fondo chiaro (stessa specificita' della regola sopra, vince perche' viene dopo) */
+:root[data-ui="nitido"][data-foglio][data-theme="light"]{
+  color-scheme:light;
+  --bg:#F4F5F8;--s1:#FFFFFF;--s2:#EDEFF4;--s3:#E1E4EC;--line:rgba(16,19,30,.09);
+  --text:#12141B;--muted:#5D6375;--faint:#8D93A4;--sep:rgba(16,19,30,.07);
+  --carta:#3A66EA;--cash:#0C9C6E;--in:#0D9A55;--green:#0D9A55;--in-strong:#0D9A55;--red:#E23B3B;--warn:#C7860F;
+  --accent:#6C58F0;--pl:#6C58F0;--pl-l:#8B7BF5;--pl-d:#5442D6;--pl-ink:#FFFFFF;
+}
+:root[data-ui="nitido"][data-foglio][data-theme="light"]{
+  & #sheetRoot .back,& .amback{background:rgba(18,20,30,.32)}
 }
 
 :root[data-ui="nitido"][data-foglio]{
@@ -311,6 +325,13 @@
   & .mv.ac-carta .tag.cat,& .mv.ac-cash .tag.cat,& .mv.ac-carta .tag.trip,& .mv.ac-cash .tag.trip,& .mv.ac-carta .tag.dbt,& .mv.ac-cash .tag.dbt{background:rgba(255,255,255,.14);color:#fff;font-weight:500}
   & .mv.ac-carta .tag.red,& .mv.ac-cash .tag.red{background:var(--red);color:#fff}
   & .mv.ac-carta .muted,& .mv.ac-cash .muted{color:rgba(255,255,255,.7)}
+}
+/* in chiaro: barra nel colore pieno del conto (la tinta scura su bianco diventerebbe pastello) e importo in una pillola
+   bianca, cosi' il rosso delle uscite e il verde delle entrate restano leggibili */
+:root[data-ui="nitido"][data-foglio][data-theme="light"][data-mvs="solid"]{
+  & .mv.ac-carta{background:var(--carta);box-shadow:none}
+  & .mv.ac-cash{background:var(--cash);box-shadow:none}
+  & .mv.ac-carta .amt,& .mv.ac-cash .amt{background:#fff;padding:3px 9px;border-radius:99px;font-size:14.5px}
 }
 
 /* ---------- inserimento compatto: su iPhone le tre chip si vedono senza scorrere (si scorre solo per rientro e debito) ---------- */

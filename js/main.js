@@ -1479,7 +1479,7 @@ function recEditor(rule) {
 const q2 = (w, s) => w.querySelector(s);
 
 // ---------- ALTRO ----------
-const ri = (name, color) => uiPref() !== 'classic' ? `<span class="rico" style="--c:${color}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg></span>` : '';
+const ri = (name, color) => true ? `<span class="rico" style="--c:${color}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg></span>` : '';
 function viewAltro() {
   const d = backupDays(), n = S.state.transactions.length, nocat = S.state.transactions.filter(t => !t.cat).length;
   const rec = (S.state.meta.recurring || []), recOn = rec.filter(r => !r.off).length;
@@ -1492,8 +1492,7 @@ function viewAltro() {
   <button class="sethero" data-act="syncSheet"><span class="sg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${ICONS['cloud-sync']}"/></svg></span><span style="flex:1;min-width:0;text-align:left"><b>Sincronizzazione GitHub</b><small>${esc(syncLine())}</small></span>${go}</button>
   <div class="setstats"><div><span>Mesi</span><b class="num">${S.state.periods.length}</b></div><div><span>Movimenti</span><b class="num">${n}</b></div><div><span>Debiti</span><b class="num">${S.state.debts.length}</b></div></div>
   ${sec('Aspetto',
-    row('uiSheet', 'palette', '#B07BFF', 'Stile grafico', UIS[uiPref()][0]) +
-    (isFoglio() ? '' : row('themeSheet', 'theme-light-dark', '#7C7BFF', 'Tema', { auto: 'Automatico (come l’iPhone)', light: 'Chiaro', dark: 'Scuro' }[themePref()])) +
+    row('themeSheet', 'theme-light-dark', '#7C7BFF', 'Tema', { auto: 'Automatico (come l’iPhone)', light: 'Chiaro', dark: 'Scuro' }[themePref()]) +
     row('colorSheet', 'palette-swatch', '#FF9F4A', 'Colori', 'Carta, Contanti, entrate, uscite') +
     row('mvStyleSheet', 'view-list', '#4DB8E8', 'Colori dei movimenti', MVS[mvStyle()]))}
   ${sec('Movimenti',
@@ -1775,34 +1774,20 @@ function openGroupSheet(gid) {
 }
 
 // ---------- stile grafico ----------
-const UIS = { foglio: ['Scuro Moderno', 'Sempre scuro, accento viola, carattere Geist: saldi in un unico riquadro, mesi in fila, inserimento col tastierino e tre chip, statistiche a blocchi'], classic: ['Classico', 'L’aspetto di sempre: schede piene e pulite'], nitido: ['Nitido', 'Superfici piene e piatte, icone a riquadro tinto e carattere Geist: pulito e leggibile'], glass: ['Liquid Glass', 'Nitido con il vetro: sfondo di colore sfocato, barra in basso, fogli e riquadri dei saldi traslucidi, bordi luminosi']
-};
-function uiPref() { try { const v = localStorage.getItem('ui'); return v === 'glass' || v === 'foglio' || v === 'classic' || v === 'nitido' ? v : v === 'gold' ? 'nitido' : 'foglio'; } catch { return 'foglio'; } }      // 'notte' (tolto) e chi non ha mai scelto passano a Foglio, il nuovo stile      // 'gold' (Nero e oro) non c'e' piu': chi lo usava passa a Nitido
-function setUiAttrs(v) { const r = document.documentElement; if (v === 'classic') delete r.dataset.ui; else r.dataset.ui = 'nitido'; if (v === 'glass') r.dataset.glass = '1'; else delete r.dataset.glass; if (v === 'foglio') r.dataset.foglio = '1'; else delete r.dataset.foglio; }      // Liquid Glass = Nitido + data-glass; Foglio = Nitido + data-foglio (foglio.css)
-const isFoglio = () => uiPref() === 'foglio';
-function applyThemeColor() {      // colore della barra di stato: con Scuro Moderno sempre scuro
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => {
-    if (!m.dataset.orig) m.dataset.orig = m.content;
-    m.content = isFoglio() ? '#0B0C10' : m.dataset.orig;
-  });
-}
-function applyUi(v) {
-  setUiAttrs(v);
-  try { localStorage.setItem('ui', v); } catch { /* ignore */ }
-  applyThemeColor();
-  applyMvStyle(mvStyle());
-}
-function uiSheet() {
-  const cur = uiPref();
-  openSheet('Stile grafico', `<div class="list">${Object.entries(UIS).map(([k, [n, d]]) => `<button class="row" data-u="${k}"><div class="main"><div class="ttl">${n}${cur === k ? ' ✓' : ''}</div><div class="sm">${d}</div></div></button>`).join('')}</div>`, {
-    onMount: (w, close) => w.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { applyUi(b.dataset.u); close(); render(); })
-  });
+// Dalla v96 c'e' un solo stile, Scuro Moderno (nel codice ancora "foglio"), in scuro o in chiaro (vedi "tema").
+// Classico, Nitido e Liquid Glass sono stati tolti: foglio.css si appoggia ancora a style.css + nitido.css (data-ui="nitido").
+function uiPref() { return 'foglio'; }
+function setUiAttrs() { const r = document.documentElement; r.dataset.ui = 'nitido'; r.dataset.foglio = '1'; delete r.dataset.glass; }
+const isFoglio = () => true;
+function applyThemeColor() {      // colore della barra di stato, come lo sfondo del tema
+  const c = document.documentElement.dataset.theme === 'light' ? '#F4F5F8' : '#0B0C10';
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = c; });
 }
 
 // ---------- colori dei movimenti ----------
 const MVS = { rail: 'Striscia a lato', soft: 'Sfondo tenue', solid: 'Barra piena' };
-const mvKey = () => uiPref() === 'classic' ? 'mvs' : 'mvsN';      // Nitido e Liquid Glass hanno la loro scelta, che parte dalla striscia a lato
-const mvDefault = () => uiPref() === 'classic' ? 'soft' : 'rail';
+const mvKey = () => 'mvsN';
+const mvDefault = () => 'rail';
 function mvStyle() { try { const v = localStorage.getItem(mvKey()); return MVS[v] ? v : mvDefault(); } catch { return mvDefault(); } }
 function applyMvStyle(v) { document.documentElement.dataset.mvs = v; try { localStorage.setItem(mvKey(), v); } catch { /* ignore */ } }
 function mvStyleSheet() {
@@ -1861,16 +1846,23 @@ function colorSheet() {
 }
 
 // ---------- tema ----------
-function themePref() { try { return localStorage.getItem('theme') || 'auto'; } catch { return 'auto'; } }
+// Scuro (predefinito), Chiaro o Automatico. Chiave nuova 'tema' (la vecchia 'theme' era del Classico e non vale piu').
+// Su <html> data-theme e' sempre 'light' o 'dark' (anche in automatico): lo script in testa a index.html fa lo stesso.
+const darkMQ = window.matchMedia?.('(prefers-color-scheme: dark)');
+function themePref() { try { const v = localStorage.getItem('tema'); return v === 'light' || v === 'auto' ? v : 'dark'; } catch { return 'dark'; } }
+function setThemeAttr() {
+  const t = themePref(), r = document.documentElement;
+  r.dataset.theme = t === 'auto' ? (darkMQ && !darkMQ.matches ? 'light' : 'dark') : t;
+  applyThemeColor();
+}
+darkMQ?.addEventListener?.('change', () => { if (themePref() === 'auto') setThemeAttr(); });
 function applyTheme(t) {
-  const r = document.documentElement;
-  if (t === 'light' || t === 'dark') r.dataset.theme = t; else delete r.dataset.theme;
-  try { localStorage.setItem('theme', t); } catch { /* ignore */ }
-  document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = t === 'dark' ? '#0d1020' : t === 'light' ? '#f3f5fb' : m.content; });
+  try { localStorage.setItem('tema', t); } catch { /* ignore */ }
+  setThemeAttr();
 }
 function themeSheet() {
   const cur = themePref();
-  openSheet('Tema', `<div class="list">${[['auto', 'Automatico', 'Segue il tema dell’iPhone'], ['light', 'Chiaro', ''], ['dark', 'Scuro', '']].map(([k, n, d]) =>
+  openSheet('Tema', `<div class="list">${[['dark', 'Scuro', ''], ['light', 'Chiaro', ''], ['auto', 'Automatico', 'Segue il tema dell’iPhone']].map(([k, n, d]) =>
     `<button class="row" data-t="${k}"><div class="main"><div class="ttl">${n}${cur === k ? ' ✓' : ''}</div>${d ? `<div class="sm">${d}</div>` : ''}</div></button>`).join('')}</div>`, {
     onMount: (w, close) => w.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { applyTheme(b.dataset.t); close(); render(); })
   });
@@ -2179,7 +2171,7 @@ const actions = {
   statYear: el => { ui.statYear = el.dataset.id; render(); },
   searchCat: el => { ui.q = ''; ui.catf = el.dataset.id === 'Senza categoria' ? '__none' : el.dataset.id; ui.allMonths = true; ui.tab = 'mese'; render(); window.scrollTo(0, 0); },
   allMonths: () => { ui.allMonths = !ui.allMonths; render(); },
-  export: doExport, csv: doCsv, syncSheet, catSheet, themeSheet, colorSheet, recurringSheet, uiSheet,
+  export: doExport, csv: doCsv, syncSheet, catSheet, themeSheet, colorSheet, recurringSheet,
   restoreSync: async () => {
     try { const d = await Sync.download(); await S.importData(d, 'replace'); await S.setMeta('catV', 3); await S.setMeta('groupsV', 1); await applyMeta(d); ui.periodId = null; C.ensurePeriodFor(C.today()); render(); toast('Dati ripristinati'); }
     catch (e) { alert(e.message); }
@@ -2198,7 +2190,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
 // ---------- avvio ----------
 (async function boot() {
   C.setPrivacy(privacyOn());
-  setUiAttrs(uiPref()); applyThemeColor();
+  setUiAttrs(); setThemeAttr();
   applyAcctChip();
   applyMvStyle(mvStyle());
   try {
