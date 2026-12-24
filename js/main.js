@@ -895,7 +895,7 @@ function mountKeypad(w, input) {
 function openTxSheet(existing, preset = {}) {
   const e = existing, debt0 = e && S.state.debts.find(d => d.txId === e.id), ret0 = e && findBack(e);
   const f = {
-    kind: e ? e.kind : (preset.kind || 'out'), acct: e ? e.account : (preset.acct || S.state.meta.lastAcct || 'carta'), giro: false, giroDir: 'prelievo',
+    kind: e ? e.kind : (preset.kind || 'out'), acct: e ? e.account : (preset.acct || 'carta'), giro: false, giroDir: 'prelievo',
     cat: e ? (e.cat || null) : null, catManual: !!(e && e.cat), catClicked: false, sub: e?.sub || null, subManual: !!e?.sub,
     more: !!(e && (ret0 || debt0 || e.unpaid)),
     cats2: [...(e?.cats2 || [])], trip: e?.trip || '', panel: !(isFoglio() && insMode() === 'dots') && e && (ret0 || debt0 || e.unpaid) ? 'ret' : null,      // con i pallini i riquadri partono sempre chiusi
@@ -1143,7 +1143,6 @@ function openTxSheet(existing, preset = {}) {
           await S.save('transactions', { ...(back || {}), id: back?.id || S.uid(), periodId: C.ensurePeriodFor(retDate).id, date: retDate, account: target, kind: 'in', amount: retUn ? (back?.unpaid ? back.amount : 0) : retAmt, unpaid: retUn || undefined, expected: retUn ? retAmt : undefined, grp: t.grp,
             category: back ? back.category : 'Rimborsi e rientri', cat: back?.cat || 'Rimborsi e rientri', desc: back ? back.desc : 'Soldi ' + (desc || cat), rientroOf: back ? back.rientroOf : t.id });
         } else if (back) await S.remove('transactions', back.id);
-        await S.setMeta('lastAcct', f.acct);
         ui.periodId = periodId;
       }
       render(); toast(e ? 'Modificato' : 'Aggiunto ✓');
